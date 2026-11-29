@@ -63,6 +63,7 @@ internal sealed class FlakyStore(IMonitorStore inner) : IMonitorStore
     public IReadOnlyList<AggregateRow> ReadAggregates(DateTimeOffset from, DateTimeOffset to) => inner.ReadAggregates(from, to);
     public MaintenanceResult RunMaintenance(DateTimeOffset now, StorageSettings settings) => inner.RunMaintenance(now, settings);
     public StorageReport Report() => inner.Report();
+    public long BackupTo(string path) => inner.BackupTo(path);
     public void Dispose() => inner.Dispose();
 }
 

@@ -69,7 +69,8 @@ public sealed partial class IncidentsViewModel(Func<IMonitorStore?> store, Func<
             DetailHeader = "Bir olay seçin.";
             return;
         }
-        DetailHeader = $"Olay #{value.Id} • {value.Status} • {value.Severity} • {value.Opened} → {value.Closed} • {value.Databases}";
+        DetailHeader = $"Olay #{value.Id} • {value.Status} • {value.Severity} • {value.Opened} → {value.Closed}"
+                       + (string.IsNullOrWhiteSpace(value.Databases) ? "" : $" • {value.Databases}");
         foreach (var e in detail.Events)
         {
             Events.Add(new EventRow(Fmt.Time(e.At), Fmt.Event(e.Kind), Fmt.Severity(e.Severity), "", e.Detail));
@@ -112,20 +113,7 @@ public sealed partial class IncidentsViewModel(Func<IMonitorStore?> store, Func<
 
     partial void OnSelectedSessionChanged(SessionRowView? value) => SqlText = value?.FullSql ?? "";
 
-    private static string StatusText(IncidentStatus s) => s switch
-    {
-        IncidentStatus.Active => "Aktif",
-        IncidentStatus.Recovering => "Düzeliyor",
-        IncidentStatus.Closed => "Kapandı",
-        IncidentStatus.Interrupted => "Yarıda kaldı",
-        _ => s.ToString(),
-    };
+    private static string StatusText(IncidentStatus s) => Infrastructure.Export.ExportLabels.Status(s);
 
-    private static string PhaseText(SamplePhase p) => p switch
-    {
-        SamplePhase.Pre => "olay öncesi",
-        SamplePhase.Active => "aktif",
-        SamplePhase.Recovering => "düzelme",
-        _ => p.ToString(),
-    };
+    private static string PhaseText(SamplePhase p) => Infrastructure.Export.ExportLabels.Phase(p);
 }

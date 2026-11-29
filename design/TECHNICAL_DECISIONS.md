@@ -253,6 +253,34 @@ and add no query or session to the server.
 - Safe validation on a real database: two sessions and `pg_advisory_xact_lock` on an arbitrary number. This touches no table.
   Steps are in docs/ALARM_REQUEST.md.
 
+## D22 - UI restyle, full SQL, export and backup (2026-11-29)
+**Decision.**
+- **No data is touched.** The database schema stays at v4; the change is UI and export code only. Existing `monitor.db` files
+  open as before.
+- **Full SQL in grids.** The SQL columns are no longer cut at 160 characters and no longer a star column, which could never
+  scroll. They are `SizeToCells` (minimum 420 px), so the grid's horizontal scroll bar appears as soon as a query is wider
+  than the grid; the selected row's SQL is also shown wrapped in a box below.
+- **Export engine** in `PgMonitor.Infrastructure/Export` (tested, no UI types):
+  - `CsvWriter`: UTF-8 with BOM, `;` separator (Turkish Excel), CRLF; cells starting with `= + - @ TAB CR` are prefixed
+    with an apostrophe unless they are numbers (CSV injection from SQL text or names taken from a database).
+  - `Exports`: incident list, events, every session of every sample, lock waits, long transactions. Full SQL, durations in
+    seconds, local times.
+  - `IncidentReport`: self-contained HTML per incident; everything from the database is HTML-encoded.
+  - The App's `ExportService` only asks for a file or folder (WPF dialogs) and writes; it never writes to the database.
+- **Backup**: `SqliteMonitorStore.BackupTo` uses the SQLite online backup into a temp file, switches the copy to
+  `journal_mode = DELETE` (one self-contained file), runs `PRAGMA integrity_check` and then moves it into place. It refuses
+  to write over the live database. Monitoring is not paused.
+- **Archive** of all incidents writes into a new sub-folder and removes nothing.
+- Labels (severity, status, phase, event) are shared between the screens and the exports (`ExportLabels`).
+- Styling: custom templates for buttons, text boxes, tabs and data grids in `App.xaml` (no third-party library); severity,
+  status and `idle in transaction` are coloured. The Pano tab scrolls vertically instead of squeezing its tables.
+
+**Why.** The product owner could not see full queries, wanted a cleaner UI, and has accumulated data that must not be lost;
+sharing evidence (the incident report, CSV for Excel) is a core use of the tool.
+
+**Not verified.** The SaveFileDialog and folder dialog flows and the Explorer "show file" button were not exercised by a
+test (they need user interaction); the content they write is covered by tests.
+
 ## D12 - Laptop operation (2026-11-17)
 **Decision.**
 - Gaps from sleep or network loss are recorded and never treated as recovery.

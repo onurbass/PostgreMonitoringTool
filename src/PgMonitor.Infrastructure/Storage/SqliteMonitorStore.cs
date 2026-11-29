@@ -955,6 +955,45 @@ public sealed class SqliteMonitorStore : IMonitorStore
         }
     }
 
+    /// <summary>
+    /// Writes a consistent copy of the whole database to a single file while monitoring keeps running (SQLite online backup).
+    /// The copy is checked with an integrity check; the live file is never modified. Returns the size of the copy in bytes.
+    /// </summary>
+    public long BackupTo(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var full = Path.GetFullPath(path);
+        if (string.Equals(full, _path, StringComparison.OrdinalIgnoreCase) ||
+            full.StartsWith(_path + "-", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("The backup cannot overwrite the live database.");
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        var temp = full + ".tmp";
+        File.Delete(temp);
+
+        lock (_gate)
+        {
+            using (var dest = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = temp, Pooling = false }.ToString()))
+            {
+                dest.Open();
+                _db.BackupDatabase(dest);
+                using var mode = dest.CreateCommand();
+                mode.CommandText = "PRAGMA journal_mode = DELETE"; // one self-contained file, no -wal next to it
+                mode.ExecuteNonQuery();
+                using var check = dest.CreateCommand();
+                check.CommandText = "PRAGMA integrity_check";
+                var result = Convert.ToString(check.ExecuteScalar(), CultureInfo.InvariantCulture);
+                if (!string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("The backup failed its integrity check.");
+                }
+            }
+        }
+        File.Move(temp, full, overwrite: true);
+        return new FileInfo(full).Length;
+    }
+
     public StorageReport Report()
     {
         lock (_gate)

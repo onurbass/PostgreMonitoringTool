@@ -297,13 +297,44 @@ Panonun altındaki sekmeler:
 
 DB ekibi session'ları temizledikten sonra:
 
-1. **Olaylar** sekmesini aç. Soldaki listeden olayı seç.
-2. **Zaman çizelgesi:** Olay ne zaman açıldı, ne zaman büyüdü, hangi veritabanları eklendi, ne zaman bitti.
-3. **Örnekler:** En kötü an (en çok lock bekleyenin olduğu örnek) otomatik seçili gelir. Diğer anlara tıklayarak
-   olayın gelişimini izleyebilirsin. "olay öncesi" aşamasındaki örnekler sorun başlamadan önceki ~3 dakikadır.
-4. **O andaki kök bloklayıcılar:** O anda zincirin başında kim vardı?
-5. **O andaki session'lar:** O anda transaction'ı açık olan ya da çalışan tüm session'lar (boştaki session'lar
-   kaydedilmez, çünkü lock tutamazlar). Bir satıra tıklayınca SQL'in tamamı en altta görünür.
+1. **Olaylar** sekmesini aç. Soldaki listeden olayı seç. Durum ve önem renklidir (Aktif/Kritik kırmızı, Kapandı yeşil).
+   Listeler arasındaki ayırıcıyı sürükleyerek sütun genişliklerini değiştirebilirsin.
+2. **Session'lar** (sağdaki ilk alt sekme): Ortadaki **Örnekler** listesinden bir an seç; en kötü an (en çok lock
+   bekleyenin olduğu örnek) otomatik seçili gelir. "olay öncesi" aşamasındaki örnekler sorun başlamadan önceki ~3 dakikadır.
+   - **O andaki kök bloklayıcılar:** O anda zincirin başında kim vardı?
+   - **O andaki session'lar:** O anda transaction'ı açık olan ya da çalışan tüm session'lar (boştaki session'lar
+     kaydedilmez, çünkü lock tutamazlar). Bir satıra tıklayınca SQL'in tamamı en altta görünür.
+3. **Zaman çizelgesi** (ikinci alt sekme): Olay ne zaman açıldı, ne zaman büyüdü, hangi veritabanları eklendi, ne zaman bitti.
+
+**SQL'in tamamı nasıl görülür?** Tablolardaki SQL sütunu artık kısaltılmaz; sorgu uzunsa tablonun altındaki **yatay kaydırma
+çubuğunu** kullan. Seçili satırın SQL'i tablonun altındaki kutuda satır satır da görünür ve oradan kopyalanabilir. Tabloda
+bir satıra tıklayıp `Ctrl+C` ile satırı panoya da alabilirsin. (PostgreSQL sorguyu en fazla `track_activity_query_size` kadar,
+genelde 1024 bayt saklar; ondan uzun sorgular sunucuda zaten kesilmiş gelir.)
+
+### Dışa aktarma ve yedek
+
+Olaylar sekmesinde:
+
+| Düğme | Ne yapar |
+|---|---|
+| **Rapor (HTML)** | Seçili olay için tek sayfalık, paylaşılabilir rapor: özet, en kötü andaki kök bloklayıcılar ve session'lar (SQL'in tamamıyla), zaman çizelgesi, örneklerin özeti. Tarayıcıda açılır, yazdırılabilir. |
+| **Zaman çizelgesi (CSV)** | Seçili olayın olayları (açıldı, büyüdü, kapandı...) |
+| **Session kayıtları (CSV)** | Seçili olayın **tüm örneklerindeki tüm session'lar**, SQL'in tamamıyla. Excel'de süzülüp sıralanabilir; süreler saniye cinsindendir. |
+| **Dışa aktar ▾ → Tüm olayların özeti (CSV)** | Bütün olayların tek tablosu |
+| **Dışa aktar ▾ → Tüm olayları arşivle** | Seçtiğin klasörde yeni bir alt klasör açar; her olay için HTML rapor + iki CSV, ayrıca olay, lock bekleme ve uzun transaction özetleri |
+
+**Lock beklemeleri** ve **Uzun transaction'lar** sekmelerinde **CSV'ye aktar** düğmesi vardır.
+
+Pencerenin altında dışa aktarmanın sonucu ve kaydedilen yol görünür; **Dosyayı göster** dosyanın bulunduğu klasörü açar.
+
+**Veriyi yedekle** (pencerenin sağ üstü): Tüm kayıtların (olaylar, lock beklemeleri, uzun transaction'lar, dakikalık
+özetler, mail kuyruğu) **tek dosyalık** bir kopyasını alır. İzleme çalışırken yapılır, izlemeyi durdurmaz ve mevcut veriyi
+değiştirmez. Kopya kaydedilmeden önce bütünlük kontrolünden geçer. Yedek `.db` dosyasıdır; geri yüklemek için uygulamadan çıkıp
+dosyayı `%LOCALAPPDATA%\PgMonitor\monitor.db` olarak koyman yeterlidir (önce eski dosyayı başka yere al).
+
+Dışa aktarılan CSV ve HTML dosyaları **SQL metni, kullanıcı adı ve IP içerir**. Paylaşmadan önce veri sınıflandırma
+kurallarına bak. CSV'de `=`, `+`, `-`, `@` ile başlayan hücrelerin başına, Excel'in bunları formül sanmaması için bir
+kesme işareti (`'`) konur.
 
 **Pratik ipuçları:**
 
@@ -405,7 +436,10 @@ Hepsi `%LOCALAPPDATA%\PgMonitor` klasöründedir. Sağ üstteki **Veri klasörü
 | `logs\` | Günlük log dosyaları (14 gün; SQL ve şifre yazılmaz) |
 | `mail-drop\` | Demo maillerinin `.eml` kopyaları |
 
-- **Saklama:** Dakikalık özetler 30 gün, kapanmış olaylar 180 gün tutulur. Süresi dolanlar her saat temizlenir.
+- **Saklama:** Dakikalık özetler 30 gün, kapanmış olaylar 180 gün tutulur. Süresi dolanlar her saat temizlenir. Silinmesini
+  istemediğin kayıtlar için önceden **Veriyi yedekle** ya da **Tüm olayları arşivle** (bkz. bölüm 9) kullan.
+- **Uygulama güncellemeleri kayıtlarını silmez.** Yeni sürüm eski veritabanı dosyasını açar ve gerekirse yeni tablolar ekler;
+  mevcut kayıtlara dokunmaz. Yine de güncellemeden önce bir yedek almak iyi bir alışkanlıktır.
 - **Boyut sınırı** (varsayılan 1024 MB): Aşılırsa önce en eski kapanmış olaylar silinir. Yer hâlâ yetmezse açık
   olayların detayı seyreltilir (her 5 örnekten biri kalır). **Açık olaylar hiçbir zaman silinmez.** Bu durumda Pano'da
   uyarı çıkar.

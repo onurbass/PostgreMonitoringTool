@@ -20,7 +20,7 @@ public static class Fmt
     public static string Db(string? db, IReadOnlyDictionary<string, string> apps) =>
         db is null ? "-" : apps.TryGetValue(db, out var a) && !string.IsNullOrWhiteSpace(a) ? $"{db} ({a})" : db;
 
-    public static string OneLine(string? sql, int max = 160)
+    public static string OneLine(string? sql, int max = 5000)
     {
         if (string.IsNullOrWhiteSpace(sql))
         {
@@ -30,28 +30,9 @@ public static class Fmt
         return s.Length > max ? s[..max] + " …" : s;
     }
 
-    public static string Severity(Severity s) => s switch
-    {
-        Core.Incidents.Severity.Warning => "Uyarı",
-        Core.Incidents.Severity.High => "Yüksek",
-        Core.Incidents.Severity.Critical => "Kritik",
-        _ => "-",
-    };
+    public static string Severity(Severity s) => Infrastructure.Export.ExportLabels.Severity(s);
 
-    public static string Event(IncidentEventKind k) => k switch
-    {
-        IncidentEventKind.Opened => "Olay açıldı",
-        IncidentEventKind.Reopened => "Olay yeniden açıldı",
-        IncidentEventKind.SeverityEscalated => "Önem arttı",
-        IncidentEventKind.DatabaseAffected => "Yeni veritabanı etkilendi",
-        IncidentEventKind.RecoveryStarted => "Düzelme başladı",
-        IncidentEventKind.Reactivated => "Tekrar aktif",
-        IncidentEventKind.Closed => "Olay kapandı",
-        IncidentEventKind.GapStarted => "Veri alınamıyor",
-        IncidentEventKind.GapEnded => "Veri alımı sürüyor",
-        IncidentEventKind.ServerChanged => "Sunucu yeniden başladı / değişti",
-        _ => k.ToString(),
-    };
+    public static string Event(IncidentEventKind k) => Infrastructure.Export.ExportLabels.Event(k);
 
     /// <summary>Short end text for tables; the full reason is explained in the guide.</summary>
     public static string End(string? reason) => reason switch

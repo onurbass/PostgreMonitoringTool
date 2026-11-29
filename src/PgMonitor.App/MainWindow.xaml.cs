@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PgMonitor.App.ViewModels;
@@ -30,6 +31,20 @@ public partial class MainWindow : Window
         }
         base.OnClosing(e);
     }
+
+    // Export menu of the Olaylar tab.
+    private void ExportMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement button && FindResource("IncidentExportMenu") is ContextMenu menu)
+        {
+            menu.PlacementTarget = button;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.IsOpen = true;
+        }
+    }
+
+    private void ExportIncidentList_Click(object sender, RoutedEventArgs e) => _vm.ExportIncidentListCommand.Execute(null);
+    private void ArchiveAll_Click(object sender, RoutedEventArgs e) => _vm.ArchiveAllCommand.Execute(null);
 
     // Passwords go straight from the PasswordBox to the credential store and the box is cleared.
     private void SavePgPassword_Click(object sender, RoutedEventArgs e) { _vm.SavePostgresPassword(PgPassword.Password, persist: true); PgPassword.Clear(); }

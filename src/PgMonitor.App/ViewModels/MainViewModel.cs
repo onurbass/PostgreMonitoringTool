@@ -20,10 +20,19 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _modeText = "";
     [ObservableProperty] private bool _busy;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasExportStatus))]
+    private string _exportStatus = "";
+
+    [ObservableProperty] private string? _exportPath;
+
+    private readonly ExportService _export;
+
     public MainViewModel(MonitorService service)
     {
         ArgumentNullException.ThrowIfNull(service);
         _service = service;
+        _export = new ExportService(() => _service.Store, () => _service.Settings.DatabaseApps, new WpfFileDialogs());
         Dashboard = new DashboardViewModel();
         Incidents = new IncidentsViewModel(() => _service.Store, () => _service.Settings.DatabaseApps);
         Settings = new SettingsViewModel();
@@ -140,6 +149,89 @@ public sealed partial class MainViewModel : ObservableObject
         {
             // storage problems are already shown as a warning on the dashboard
         }
+    }
+
+    // ------------------------------------------------------------------ export and backup (read-only with respect to the data)
+
+    public bool HasExportStatus => !string.IsNullOrEmpty(ExportStatus);
+
+    private void Show(ExportOutcome outcome)
+    {
+        if (string.IsNullOrEmpty(outcome.Message))
+        {
+            return; // the user cancelled the dialog
+        }
+        ExportStatus = (outcome.Ok ? "✔  " : "⚠  ") + outcome.Message;
+        ExportPath = outcome.Ok ? outcome.Path : null;
+    }
+
+    private void WithSelectedIncident(Func<long, ExportOutcome> export)
+    {
+        if (Incidents.SelectedIncident is not { } selected)
+        {
+            Show(new ExportOutcome(false, "Önce Olaylar sekmesinde soldaki listeden bir olay seçin."));
+            return;
+        }
+        Show(export(selected.Id));
+    }
+
+    [RelayCommand]
+    private void ExportIncidentList() => Show(_export.IncidentList());
+
+    [RelayCommand]
+    private void ExportIncidentReport() => WithSelectedIncident(_export.IncidentReport);
+
+    [RelayCommand]
+    private void ExportIncidentEvents() => WithSelectedIncident(_export.IncidentEvents);
+
+    [RelayCommand]
+    private void ExportIncidentSessions() => WithSelectedIncident(_export.IncidentSessions);
+
+    [RelayCommand]
+    private void ExportLockWaits() => Show(_export.LockWaits());
+
+    [RelayCommand]
+    private void ExportLongTransactions() => Show(_export.LongTransactions());
+
+    [RelayCommand]
+    private async Task ArchiveAll()
+    {
+        if (_export.ChooseArchiveFolder() is not { } folder)
+        {
+            return;
+        }
+        ExportStatus = "Arşiv hazırlanıyor… (olay sayısına göre birkaç dakika sürebilir)";
+        ExportPath = null;
+        Show(await Task.Run(() => _export.Archive(folder)).ConfigureAwait(true));
+    }
+
+    [RelayCommand]
+    private async Task BackupData()
+    {
+        if (_export.ChooseBackupPath() is not { } path)
+        {
+            return;
+        }
+        ExportStatus = "Yedek alınıyor…";
+        ExportPath = null;
+        Show(await Task.Run(() => _export.Backup(path)).ConfigureAwait(true));
+    }
+
+    [RelayCommand]
+    private void RevealExport()
+    {
+        if (ExportPath is { } path && (System.IO.File.Exists(path) || System.IO.Directory.Exists(path)))
+        {
+            var args = System.IO.Directory.Exists(path) ? $"\"{path}\"" : $"/select,\"{path}\"";
+            Process.Start(new ProcessStartInfo("explorer.exe", args) { UseShellExecute = true })?.Dispose();
+        }
+    }
+
+    [RelayCommand]
+    private void DismissExport()
+    {
+        ExportStatus = "";
+        ExportPath = null;
     }
 
     // ------------------------------------------------------------------ settings commands

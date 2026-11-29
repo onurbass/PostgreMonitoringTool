@@ -167,4 +167,7 @@ public interface IMonitorStore : IDisposable
     MaintenanceResult RunMaintenance(DateTimeOffset now, StorageSettings settings);
 
     StorageReport Report();
+
+    /// <summary>Consistent single-file copy of the whole database (online backup). Returns its size in bytes.</summary>
+    long BackupTo(string path);
 }

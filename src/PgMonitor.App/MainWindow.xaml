@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:PgMonitor.App.ViewModels"
-        Title="PgMonitor – PostgreSQL Lock İzleme" Width="1280" Height="860" MinWidth="900" MinHeight="600"
+        Title="PgMonitor – PostgreSQL Lock İzleme" Width="1380" Height="900" MinWidth="1000" MinHeight="660"
         Background="{StaticResource Panel}" FontFamily="Segoe UI" FontSize="12"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -17,49 +17,81 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="SqlBox" TargetType="TextBox">
+        <Style x:Key="SqlBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="IsReadOnly" Value="True"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
             <Setter Property="FontFamily" Value="Consolas"/>
-            <Setter Property="Background" Value="#FBFCFD"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Background" Value="#F8FAFC"/>
             <Setter Property="Margin" Value="0,4,0,0"/>
         </Style>
+
+        <!-- Export menu of the Olaylar tab (clicks are handled in the code-behind) -->
+        <ContextMenu x:Key="IncidentExportMenu">
+            <MenuItem Header="Tüm olayların özeti (CSV)" Click="ExportIncidentList_Click"/>
+            <MenuItem Header="Tüm olayları arşivle (her olay için HTML rapor + CSV, klasöre)" Click="ArchiveAll_Click"/>
+        </ContextMenu>
     </Window.Resources>
 
-    <DockPanel>
+    <DockPanel Background="{StaticResource Panel}">
         <!-- Simulated-data banner: always visible in demo mode -->
-        <Border DockPanel.Dock="Top" Background="#DD6B20" Padding="12,6"
+        <Border DockPanel.Dock="Top" Background="#C2410C" Padding="18,7"
                 Visibility="{Binding IsSimulated, Converter={StaticResource BoolToVis}}">
             <TextBlock Foreground="White" FontWeight="Bold" FontSize="13"
                        Text="SİMÜLASYON VERİSİ – bu ekrandaki her şey kurgusal; gerçek veritabanına bağlı değil. Canlı izleme için Ayarlar → Canlı."/>
         </Border>
-        <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="12,6">
+
+        <!-- Top bar -->
+        <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="18,10">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Veriyi yedekle" Command="{Binding BackupDataCommand}"
+                            ToolTip="Tüm kayıtların (olaylar, lock beklemeleri, uzun transaction'lar, özetler) tek dosyalık bir kopyasını alır. Çalışan izlemeyi durdurmaz, mevcut veriyi değiştirmez."/>
                     <Button Content="Veri klasörü" Command="{Binding OpenDataFolderCommand}"/>
                     <Button Content="Mail dosyaları" Command="{Binding OpenMailFolderCommand}" Margin="0"
                             Visibility="{Binding IsSimulated, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
-                <TextBlock VerticalAlignment="Center" Foreground="{StaticResource Muted}" Text="{Binding ModeText}"/>
+                <StackPanel Orientation="Horizontal">
+                    <Border Background="{StaticResource Accent}" CornerRadius="8" Width="34" Height="34">
+                        <TextBlock Text="Pg" Foreground="White" FontWeight="Bold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="PgMonitor" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource Label}" Text="{Binding ModeText}"/>
+                    </StackPanel>
+                </StackPanel>
             </DockPanel>
         </Border>
 
-        <TabControl x:Name="Tabs" Margin="8" Background="{StaticResource Panel}">
+        <!-- Result of the last export / backup -->
+        <Border DockPanel.Dock="Bottom" Background="#EAF2FF" BorderBrush="#BFDBFE" BorderThickness="0,1,0,0" Padding="18,8"
+                Visibility="{Binding HasExportStatus, Converter={StaticResource BoolToVis}}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Dosyayı göster" Command="{Binding RevealExportCommand}" Padding="12,3" MinHeight="26"/>
+                    <Button Content="Kapat" Command="{Binding DismissExportCommand}" Padding="12,3" MinHeight="26" Margin="0"/>
+                </StackPanel>
+                <TextBlock Text="{Binding ExportStatus}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding ExportStatus}"/>
+            </DockPanel>
+        </Border>
+
+        <TabControl x:Name="Tabs" Margin="18,10,18,12">
             <!-- ============================================================ DASHBOARD -->
-            <TabItem Header="  Pano  " DataContext="{Binding Dashboard}">
-                <Grid Margin="8">
+            <TabItem Header="Pano" DataContext="{Binding Dashboard}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <Grid Margin="0,0,10,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="1.6*"/>
-                        <RowDefinition Height="2*"/>
-                        <RowDefinition Height="2.2*"/>
+                        <RowDefinition Height="270"/>
+                        <RowDefinition Height="290"/>
+                        <RowDefinition Height="340"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <Border x:Name="StatusBar" Grid.Row="0" CornerRadius="6" Padding="14,10" Margin="0,0,0,8">
+                    <Border x:Name="StatusBar" Grid.Row="0" CornerRadius="8" Padding="18,12" Margin="0,0,0,12">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Background" Value="{StaticResource Accent}"/>
@@ -72,7 +104,7 @@
                         </Border.Style>
                         <StackPanel>
                             <TextBlock Text="{Binding Status}" Foreground="White" FontSize="20" FontWeight="Bold"/>
-                            <TextBlock Text="{Binding StatusDetail}" Foreground="White" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding StatusDetail}" Foreground="White" TextWrapping="Wrap" Margin="0,2,0,0"/>
                         </StackPanel>
                     </Border>
 
@@ -87,271 +119,339 @@
                     </WrapPanel>
 
                     <TextBlock Grid.Row="2" Text="{Binding Warnings}" Foreground="{StaticResource Bad}" FontWeight="SemiBold"
-                               TextWrapping="Wrap" Margin="0,0,0,6" Style="{StaticResource HideWhenEmpty}"/>
+                               TextWrapping="Wrap" Margin="0,0,0,8" Style="{StaticResource HideWhenEmpty}"/>
 
-                    <DockPanel Grid.Row="3">
-                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="Kök bloklayıcılar (şüpheli – zincirin başı, kesin neden değil)"/>
-                        <TextBox DockPanel.Dock="Bottom" Height="44" Style="{StaticResource SqlBox}" Text="{Binding SelectedBlocker.FullSql, Mode=OneWay}"/>
-                        <DataGrid ItemsSource="{Binding Blockers}" SelectedItem="{Binding SelectedBlocker}">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
-                                <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
-                                <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
-                                <DataGridTextColumn Header="İstemci" Binding="{Binding Client}"/>
-                                <DataGridTextColumn Header="Durum" Binding="{Binding State}"/>
-                                <DataGridTextColumn Header="Transaction yaşı" Binding="{Binding TxAge}"/>
-                                <DataGridTextColumn Header="Durum süresi" Binding="{Binding StateAge}"/>
-                                <DataGridTextColumn Header="Bekleyen" Binding="{Binding Blocked}"/>
-                                <DataGridTextColumn Header="Derinlik" Binding="{Binding Depth}"/>
-                                <DataGridTextColumn Header="SQL" Binding="{Binding Sql}" Width="*"/>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </DockPanel>
+                    <Border Grid.Row="3" Style="{StaticResource CardPanel}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" Text="Kök bloklayıcılar  (şüpheli – zincirin başı, kesin neden değil)"/>
+                            <TextBox DockPanel.Dock="Bottom" Height="48" Style="{StaticResource SqlBox}" Text="{Binding SelectedBlocker.FullSql, Mode=OneWay}"/>
+                            <DataGrid ItemsSource="{Binding Blockers}" SelectedItem="{Binding SelectedBlocker}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
+                                    <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
+                                    <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
+                                    <DataGridTextColumn Header="İstemci" Binding="{Binding Client}"/>
+                                    <DataGridTextColumn Header="Durum" Binding="{Binding State}" ElementStyle="{StaticResource StateCell}"/>
+                                    <DataGridTextColumn Header="Transaction yaşı" Binding="{Binding TxAge}"/>
+                                    <DataGridTextColumn Header="Durum süresi" Binding="{Binding StateAge}"/>
+                                    <DataGridTextColumn Header="Bekleyen" Binding="{Binding Blocked}"/>
+                                    <DataGridTextColumn Header="Derinlik" Binding="{Binding Depth}"/>
+                                    <DataGridTextColumn Header="SQL (tamamı; yatay kaydırın)" Binding="{Binding Sql}" Width="SizeToCells" MinWidth="420" ElementStyle="{StaticResource SqlCell}"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
 
-                    <DockPanel Grid.Row="4">
-                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="Lock bekleyen session'lar (en eskisi üstte)"/>
-                        <TextBox DockPanel.Dock="Bottom" Height="44" Style="{StaticResource SqlBox}" Text="{Binding SelectedWaiter.FullSql, Mode=OneWay}"/>
-                        <DataGrid ItemsSource="{Binding Waiters}" SelectedItem="{Binding SelectedWaiter}">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
-                                <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
-                                <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
-                                <DataGridTextColumn Header="Bekleme" Binding="{Binding Wait}"/>
-                                <DataGridTextColumn Header="Bekleme süresi" Binding="{Binding QueryAge}"/>
-                                <DataGridTextColumn Header="Bloklayan" Binding="{Binding BlockedBy}"/>
-                                <DataGridTextColumn Header="SQL" Binding="{Binding Sql}" Width="*"/>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </DockPanel>
+                    <Border Grid.Row="4" Style="{StaticResource CardPanel}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" Text="Lock bekleyen session'lar  (en eskisi üstte)"/>
+                            <TextBox DockPanel.Dock="Bottom" Height="48" Style="{StaticResource SqlBox}" Text="{Binding SelectedWaiter.FullSql, Mode=OneWay}"/>
+                            <DataGrid ItemsSource="{Binding Waiters}" SelectedItem="{Binding SelectedWaiter}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
+                                    <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
+                                    <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
+                                    <DataGridTextColumn Header="Bekleme" Binding="{Binding Wait}"/>
+                                    <DataGridTextColumn Header="Bekleme süresi" Binding="{Binding QueryAge}"/>
+                                    <DataGridTextColumn Header="Bloklayan" Binding="{Binding BlockedBy}"/>
+                                    <DataGridTextColumn Header="SQL (tamamı; yatay kaydırın)" Binding="{Binding Sql}" Width="SizeToCells" MinWidth="420" ElementStyle="{StaticResource SqlCell}"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
 
-                    <TabControl Grid.Row="5" Margin="0,10,0,0">
-                        <TabItem Header="{Binding LongTxHeader}">
-                            <DockPanel Margin="4">
-                                <TextBlock DockPanel.Dock="Top" Foreground="{StaticResource Muted}" Margin="0,0,0,4"
-                                           Text="Eşikten uzun açık transaction'lar (bloklamasa da). Olay açmaz, mail atmaz; geçmişi 'Uzun transaction'lar' sekmesinde."
-                                           ToolTip="Durum süresi: session'ın şu anki durumunda (örn. idle in transaction) ne kadar beklediği."/>
-                                <TextBox DockPanel.Dock="Bottom" Height="32" Style="{StaticResource SqlBox}" Text="{Binding SelectedLongTx.FullSql, Mode=OneWay}"/>
-                                <DataGrid ItemsSource="{Binding LongTransactions}" SelectedItem="{Binding SelectedLongTx}">
+                    <Border Grid.Row="5" Style="{StaticResource CardPanel}" Margin="0,0,0,8">
+                        <TabControl>
+                            <TabItem Header="{Binding LongTxHeader}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Foreground="{StaticResource Muted}" Margin="0,0,0,6"
+                                               Text="Eşikten uzun açık transaction'lar (bloklamasa da). Olay açmaz, mail atmaz; geçmişi 'Uzun transaction'lar' sekmesinde."
+                                               ToolTip="Durum süresi: session'ın şu anki durumunda (örn. idle in transaction) ne kadar beklediği."/>
+                                    <TextBox DockPanel.Dock="Bottom" Height="40" Style="{StaticResource SqlBox}" Text="{Binding SelectedLongTx.FullSql, Mode=OneWay}"/>
+                                    <DataGrid ItemsSource="{Binding LongTransactions}" SelectedItem="{Binding SelectedLongTx}">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
+                                            <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
+                                            <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
+                                            <DataGridTextColumn Header="İstemci" Binding="{Binding Client}"/>
+                                            <DataGridTextColumn Header="Durum" Binding="{Binding State}" ElementStyle="{StaticResource StateCell}"/>
+                                            <DataGridTextColumn Header="Bekleme" Binding="{Binding Wait}"/>
+                                            <DataGridTextColumn Header="Tx süresi" Binding="{Binding TxAge}"/>
+                                            <DataGridTextColumn Header="Durum süresi" Binding="{Binding StateAge}"/>
+                                            <DataGridTextColumn Header="Sorgu süresi" Binding="{Binding QueryAge}"/>
+                                            <DataGridTextColumn Header="SQL (son sorgu; yatay kaydırın)" Binding="{Binding Sql}" Width="SizeToCells" MinWidth="420" ElementStyle="{StaticResource SqlCell}"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </DockPanel>
+                            </TabItem>
+                            <TabItem Header="Veritabanları">
+                                <DataGrid ItemsSource="{Binding Databases}">
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
-                                        <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
-                                        <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
-                                        <DataGridTextColumn Header="İstemci" Binding="{Binding Client}"/>
-                                        <DataGridTextColumn Header="Durum" Binding="{Binding State}"/>
-                                        <DataGridTextColumn Header="Bekleme" Binding="{Binding Wait}"/>
-                                        <DataGridTextColumn Header="Tx süresi" Binding="{Binding TxAge}"/>
-                                        <DataGridTextColumn Header="Durum süresi" Binding="{Binding StateAge}"/>
-                                        <DataGridTextColumn Header="Sorgu süresi" Binding="{Binding QueryAge}"/>
-                                        <DataGridTextColumn Header="SQL (son sorgu)" Binding="{Binding Sql}" Width="*"/>
+                                        <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}" Width="*"/>
+                                        <DataGridTextColumn Header="Session" Binding="{Binding Sessions}"/>
+                                        <DataGridTextColumn Header="Aktif" Binding="{Binding Active}"/>
+                                        <DataGridTextColumn Header="Idle in tx" Binding="{Binding IdleInTransaction}"/>
+                                        <DataGridTextColumn Header="Lock bekleyen" Binding="{Binding LockWaiting}"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
-                            </DockPanel>
-                        </TabItem>
-                        <TabItem Header="Veritabanları">
-                            <DataGrid ItemsSource="{Binding Databases}" Margin="4">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}" Width="*"/>
-                                    <DataGridTextColumn Header="Session" Binding="{Binding Sessions}"/>
-                                    <DataGridTextColumn Header="Aktif" Binding="{Binding Active}"/>
-                                    <DataGridTextColumn Header="Idle in tx" Binding="{Binding IdleInTransaction}"/>
-                                    <DataGridTextColumn Header="Lock bekleyen" Binding="{Binding LockWaiting}"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </TabItem>
-                        <TabItem Header="Son olaylar">
-                            <DataGrid ItemsSource="{Binding Events}" Margin="4">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Zaman" Binding="{Binding Time}"/>
-                                    <DataGridTextColumn Header="Olay" Binding="{Binding Incident}"/>
-                                    <DataGridTextColumn Header="Ne oldu" Binding="{Binding Kind}"/>
-                                    <DataGridTextColumn Header="Önem" Binding="{Binding Severity}"/>
-                                    <DataGridTextColumn Header="Ayrıntı" Binding="{Binding Detail}" Width="*"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </TabItem>
-                    </TabControl>
+                            </TabItem>
+                            <TabItem Header="Son olaylar">
+                                <DataGrid ItemsSource="{Binding Events}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Zaman" Binding="{Binding Time}"/>
+                                        <DataGridTextColumn Header="Olay" Binding="{Binding Incident}"/>
+                                        <DataGridTextColumn Header="Ne oldu" Binding="{Binding Kind}"/>
+                                        <DataGridTextColumn Header="Önem" Binding="{Binding Severity}" ElementStyle="{StaticResource SeverityCell}"/>
+                                        <DataGridTextColumn Header="Ayrıntı" Binding="{Binding Detail}" Width="SizeToCells" MinWidth="420"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </TabItem>
+                        </TabControl>
+                    </Border>
 
-                    <StackPanel Grid.Row="6" Margin="0,8,0,0">
-                        <TextBlock Foreground="{StaticResource Muted}"><Run Text="Depolama: "/><Run Text="{Binding Storage, Mode=OneWay}"/></TextBlock>
+                    <StackPanel Grid.Row="6" Orientation="Horizontal">
+                        <TextBlock Foreground="{StaticResource Muted}" Margin="0,0,28,0"><Run Text="Depolama: "/><Run Text="{Binding Storage, Mode=OneWay}"/></TextBlock>
                         <TextBlock Foreground="{StaticResource Muted}"><Run Text="Mail: "/><Run Text="{Binding Mail, Mode=OneWay}"/></TextBlock>
                     </StackPanel>
                 </Grid>
+                </ScrollViewer>
             </TabItem>
 
             <!-- ============================================================ INCIDENTS -->
-            <TabItem Header="  Olaylar  " DataContext="{Binding Incidents}">
-                <Grid Margin="8">
+            <TabItem Header="Olaylar" DataContext="{Binding Incidents}">
+                <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="2*" MinWidth="320"/>
+                        <ColumnDefinition Width="470" MinWidth="330"/>
                         <ColumnDefinition Width="12"/>
-                        <ColumnDefinition Width="5*"/>
+                        <ColumnDefinition Width="*" MinWidth="560"/>
                     </Grid.ColumnDefinitions>
-                    <DockPanel>
-                        <DockPanel DockPanel.Dock="Top">
-                            <Button DockPanel.Dock="Right" Content="Yenile" Command="{Binding RefreshCommand}" Margin="0"/>
-                            <TextBlock Style="{StaticResource H2}" Margin="0,0,0,6" Text="Kayıtlı olaylar"/>
-                        </DockPanel>
-                        <DataGrid ItemsSource="{Binding Incidents}" SelectedItem="{Binding SelectedIncident}">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="#" Binding="{Binding Id}"/>
-                                <DataGridTextColumn Header="Başlangıç" Binding="{Binding Opened}"/>
-                                <DataGridTextColumn Header="Süre" Binding="{Binding Duration}"/>
-                                <DataGridTextColumn Header="Durum" Binding="{Binding Status}"/>
-                                <DataGridTextColumn Header="Önem" Binding="{Binding Severity}"/>
-                                <DataGridTextColumn Header="Veritabanları" Binding="{Binding Databases}" Width="*"/>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </DockPanel>
 
+                    <!-- Left: all stored incidents -->
+                    <Border Style="{StaticResource CardPanel}" Margin="0">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Content="Yenile" Command="{Binding RefreshCommand}"/>
+                                    <Button Content="Dışa aktar  ▾" Click="ExportMenu_Click" Margin="0" Style="{StaticResource PrimaryButton}"
+                                            ToolTip="Tüm olayları CSV olarak dışa aktar ya da hepsini bir klasöre arşivle"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Margin="0" VerticalAlignment="Center" Text="Kayıtlı olaylar"/>
+                            </DockPanel>
+                            <DataGrid ItemsSource="{Binding Incidents}" SelectedItem="{Binding SelectedIncident}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="#" Binding="{Binding Id}"/>
+                                    <DataGridTextColumn Header="Başlangıç" Binding="{Binding Opened}"/>
+                                    <DataGridTextColumn Header="Süre" Binding="{Binding Duration}"/>
+                                    <DataGridTextColumn Header="Durum" Binding="{Binding Status}" ElementStyle="{StaticResource StatusCell}"/>
+                                    <DataGridTextColumn Header="Önem" Binding="{Binding Severity}" ElementStyle="{StaticResource SeverityCell}"/>
+                                    <DataGridTextColumn Header="Veritabanları" Binding="{Binding Databases}" Width="SizeToCells" MinWidth="160"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                    <GridSplitter Grid.Column="1" Width="12" HorizontalAlignment="Stretch" Background="Transparent" ResizeBehavior="PreviousAndNext"/>
+
+                    <!-- Right: the selected incident -->
                     <Grid Grid.Column="2">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="1.2*"/>
-                            <RowDefinition Height="1.4*"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="1.2*"/>
-                            <RowDefinition Height="2*"/>
-                            <RowDefinition Height="70"/>
+                            <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="{Binding DetailHeader}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap"/>
-                        <DockPanel Grid.Row="1">
-                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="Zaman çizelgesi"/>
-                            <DataGrid ItemsSource="{Binding Events}">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Zaman" Binding="{Binding Time}"/>
-                                    <DataGridTextColumn Header="Ne oldu" Binding="{Binding Kind}"/>
-                                    <DataGridTextColumn Header="Önem" Binding="{Binding Severity}"/>
-                                    <DataGridTextColumn Header="Ayrıntı" Binding="{Binding Detail}" Width="*"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </DockPanel>
-                        <DockPanel Grid.Row="2">
-                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="Örnekler (en kötü an seçili gelir)"/>
-                            <DataGrid ItemsSource="{Binding Samples}" SelectedItem="{Binding SelectedSample}">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Zaman" Binding="{Binding Time}"/>
-                                    <DataGridTextColumn Header="Aşama" Binding="{Binding Phase}"/>
-                                    <DataGridTextColumn Header="Özet" Binding="{Binding Summary}" Width="*"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </DockPanel>
-                        <TextBlock Grid.Row="3" Text="{Binding SampleHeader}" Margin="0,10,0,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                        <DockPanel Grid.Row="4">
-                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="O andaki kök bloklayıcılar (şüpheli)"/>
-                            <DataGrid ItemsSource="{Binding Blockers}">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
-                                    <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
-                                    <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
-                                    <DataGridTextColumn Header="İstemci" Binding="{Binding Client}"/>
-                                    <DataGridTextColumn Header="Durum" Binding="{Binding State}"/>
-                                    <DataGridTextColumn Header="Tx yaşı" Binding="{Binding TxAge}"/>
-                                    <DataGridTextColumn Header="Durum süresi" Binding="{Binding StateAge}"/>
-                                    <DataGridTextColumn Header="Bekleyen" Binding="{Binding Blocked}"/>
-                                    <DataGridTextColumn Header="SQL" Binding="{Binding Sql}" Width="*"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </DockPanel>
-                        <DockPanel Grid.Row="5">
-                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="O andaki session'lar (boştaki session'lar kaydedilmez)"/>
-                            <DataGrid ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
-                                    <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
-                                    <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
-                                    <DataGridTextColumn Header="İstemci" Binding="{Binding Client}"/>
-                                    <DataGridTextColumn Header="Durum" Binding="{Binding State}"/>
-                                    <DataGridTextColumn Header="Bekleme" Binding="{Binding Wait}"/>
-                                    <DataGridTextColumn Header="Tx yaşı" Binding="{Binding TxAge}"/>
-                                    <DataGridTextColumn Header="Durum süresi" Binding="{Binding StateAge}"/>
-                                    <DataGridTextColumn Header="Sorgu yaşı" Binding="{Binding QueryAge}"/>
-                                    <DataGridTextColumn Header="Bloklayan" Binding="{Binding BlockedBy}"/>
-                                    <DataGridTextColumn Header="SQL" Binding="{Binding Sql}" Width="*"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </DockPanel>
-                        <TextBox Grid.Row="6" Style="{StaticResource SqlBox}" Text="{Binding SqlText, Mode=OneWay}"/>
+
+                        <Border Style="{StaticResource CardPanel}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                    <Button Content="Rapor (HTML)" Style="{StaticResource PrimaryButton}"
+                                            Command="{Binding DataContext.ExportIncidentReportCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            ToolTip="Seçili olay için okunabilir, paylaşılabilir tek sayfalık rapor (tarayıcıda açılır, yazdırılabilir)"/>
+                                    <Button Content="Zaman çizelgesi (CSV)"
+                                            Command="{Binding DataContext.ExportIncidentEventsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                    <Button Content="Session kayıtları (CSV)" Margin="0"
+                                            Command="{Binding DataContext.ExportIncidentSessionsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            ToolTip="Olayın tüm örneklerindeki tüm session'lar, SQL metninin tamamıyla (Excel'de süzülebilir)"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding DetailHeader}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+
+                        <TabControl Grid.Row="1">
+                            <TabItem Header="Session'lar (örnek seçerek gezin)">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="270" MinWidth="200"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*" MinWidth="300"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Style="{StaticResource CardPanel}" Margin="0">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" Text="Örnekler" ToolTip="En kötü an (en çok lock bekleyen) seçili gelir"/>
+                                            <DataGrid ItemsSource="{Binding Samples}" SelectedItem="{Binding SelectedSample}">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Zaman" Binding="{Binding Time}"/>
+                                                    <DataGridTextColumn Header="Aşama" Binding="{Binding Phase}"/>
+                                                    <DataGridTextColumn Header="Özet" Binding="{Binding Summary}" Width="SizeToCells" MinWidth="200"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                        </DockPanel>
+                                    </Border>
+                                    <GridSplitter Grid.Column="1" Width="12" HorizontalAlignment="Stretch" Background="Transparent" ResizeBehavior="PreviousAndNext"/>
+
+                                    <Border Grid.Column="2" Style="{StaticResource CardPanel}" Margin="0">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="120"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                                <RowDefinition Height="104"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="{Binding SampleHeader}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                            <TextBlock Grid.Row="1" Style="{StaticResource CardTitle}" Text="O andaki kök bloklayıcılar  (şüpheli)"/>
+                                            <DataGrid Grid.Row="2" ItemsSource="{Binding Blockers}">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
+                                                    <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
+                                                    <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
+                                                    <DataGridTextColumn Header="İstemci" Binding="{Binding Client}"/>
+                                                    <DataGridTextColumn Header="Durum" Binding="{Binding State}" ElementStyle="{StaticResource StateCell}"/>
+                                                    <DataGridTextColumn Header="Tx yaşı" Binding="{Binding TxAge}"/>
+                                                    <DataGridTextColumn Header="Durum süresi" Binding="{Binding StateAge}"/>
+                                                    <DataGridTextColumn Header="Bekleyen" Binding="{Binding Blocked}"/>
+                                                    <DataGridTextColumn Header="SQL (tamamı; yatay kaydırın)" Binding="{Binding Sql}" Width="SizeToCells" MinWidth="420" ElementStyle="{StaticResource SqlCell}"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <TextBlock Grid.Row="3" Style="{StaticResource CardTitle}" Margin="0,12,0,8" Text="O andaki session'lar  (boştaki session'lar kaydedilmez)"/>
+                                            <DataGrid Grid.Row="4" ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
+                                                    <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
+                                                    <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
+                                                    <DataGridTextColumn Header="İstemci" Binding="{Binding Client}"/>
+                                                    <DataGridTextColumn Header="Durum" Binding="{Binding State}" ElementStyle="{StaticResource StateCell}"/>
+                                                    <DataGridTextColumn Header="Bekleme" Binding="{Binding Wait}"/>
+                                                    <DataGridTextColumn Header="Tx yaşı" Binding="{Binding TxAge}"/>
+                                                    <DataGridTextColumn Header="Durum süresi" Binding="{Binding StateAge}"/>
+                                                    <DataGridTextColumn Header="Sorgu yaşı" Binding="{Binding QueryAge}"/>
+                                                    <DataGridTextColumn Header="Bloklayan" Binding="{Binding BlockedBy}"/>
+                                                    <DataGridTextColumn Header="SQL (tamamı; yatay kaydırın)" Binding="{Binding Sql}" Width="SizeToCells" MinWidth="420" ElementStyle="{StaticResource SqlCell}"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <TextBox Grid.Row="5" Style="{StaticResource SqlBox}" Text="{Binding SqlText, Mode=OneWay}"
+                                                     ToolTip="Seçili session'ın SQL metninin tamamı (kopyalanabilir)"/>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                            </TabItem>
+                            <TabItem Header="Zaman çizelgesi">
+                                <Border Style="{StaticResource CardPanel}" Margin="0">
+                                    <DataGrid ItemsSource="{Binding Events}">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Zaman" Binding="{Binding Time}"/>
+                                            <DataGridTextColumn Header="Ne oldu" Binding="{Binding Kind}"/>
+                                            <DataGridTextColumn Header="Önem" Binding="{Binding Severity}" ElementStyle="{StaticResource SeverityCell}"/>
+                                            <DataGridTextColumn Header="Ayrıntı" Binding="{Binding Detail}" Width="SizeToCells" MinWidth="420"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Border>
+                            </TabItem>
+                        </TabControl>
                     </Grid>
                 </Grid>
             </TabItem>
 
             <!-- ============================================================ LOCK WAITS -->
-            <TabItem Header="  Lock beklemeleri  " DataContext="{Binding LockWaits}">
-                <DockPanel Margin="8">
-                    <DockPanel DockPanel.Dock="Top">
-                        <Button DockPanel.Dock="Right" Content="Yenile" Command="{Binding RefreshCommand}" Margin="0"/>
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Margin="0,0,0,2" Text="Kaydedilen tüm lock beklemeleri (olay açmayan kısa beklemeler dahil)"/>
-                            <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap"
-                                       Text="Ayarlardaki süreden (varsayılan 5 sn) uzun her lock beklemesi: kim bekledi, kim blokladı, zincirin başı kimdi, ne zaman bitti. Örnekleme aralığından kısa beklemeler görülmeyebilir."/>
-                            <TextBlock Foreground="{StaticResource Muted}" Text="{Binding Summary}"/>
-                        </StackPanel>
+            <TabItem Header="Lock beklemeleri" DataContext="{Binding LockWaits}">
+                <Border Style="{StaticResource CardPanel}" Margin="0">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                <Button Content="Yenile" Command="{Binding RefreshCommand}"/>
+                                <Button Content="CSV'ye aktar" Margin="0" Style="{StaticResource PrimaryButton}"
+                                        Command="{Binding DataContext.ExportLockWaitsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        ToolTip="Tüm lock beklemelerini, her iki SQL'in tamamıyla CSV olarak kaydeder"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Margin="0,0,0,2" Text="Kaydedilen tüm lock beklemeleri  (olay açmayan kısa beklemeler dahil)"/>
+                                <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                           Text="Ayarlardaki süreden (varsayılan 5 sn) uzun her lock beklemesi: kim bekledi, kim blokladı, zincirin başı kimdi, ne zaman bitti. Örnekleme aralığından kısa beklemeler görülmeyebilir."/>
+                                <TextBlock Foreground="{StaticResource Muted}" Text="{Binding Summary}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Grid DockPanel.Dock="Bottom" Height="126" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" Text="BEKLEYEN SORGU"/>
+                                <TextBox Style="{StaticResource SqlBox}" Text="{Binding Selected.FullSql, Mode=OneWay}"/>
+                            </DockPanel>
+                            <DockPanel Grid.Column="2">
+                                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" Text="KÖK BLOKLAYICININ SON SORGUSU (şüpheli)"/>
+                                <TextBox Style="{StaticResource SqlBox}" Text="{Binding Selected.RootSql, Mode=OneWay}"/>
+                            </DockPanel>
+                        </Grid>
+                        <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="İlk görüldü" Binding="{Binding FirstSeen}"/>
+                                <DataGridTextColumn Header="En uzun bekleme" Binding="{Binding MaxWait}"/>
+                                <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
+                                <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
+                                <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
+                                <DataGridTextColumn Header="İstemci" Binding="{Binding Client}"/>
+                                <DataGridTextColumn Header="Bekleme" Binding="{Binding Wait}"/>
+                                <DataGridTextColumn Header="Bloklayan" Binding="{Binding BlockedBy}"/>
+                                <DataGridTextColumn Header="Kök bloklayıcı" Binding="{Binding Root}"/>
+                                <DataGridTextColumn Header="Bitiş" Binding="{Binding End}"/>
+                                <DataGridTextColumn Header="SQL (bekleyen; tamamı, yatay kaydırın)" Binding="{Binding Sql}" Width="SizeToCells" MinWidth="420" ElementStyle="{StaticResource SqlCell}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
                     </DockPanel>
-                    <Grid DockPanel.Dock="Bottom" Height="110" Margin="0,6,0,0">
-                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" Text="BEKLEYEN SORGU"/>
-                            <TextBox Style="{StaticResource SqlBox}" Text="{Binding Selected.FullSql, Mode=OneWay}"/>
-                        </DockPanel>
-                        <DockPanel Grid.Column="2">
-                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" Text="KÖK BLOKLAYICININ SON SORGUSU (şüpheli)"/>
-                            <TextBox Style="{StaticResource SqlBox}" Text="{Binding Selected.RootSql, Mode=OneWay}"/>
-                        </DockPanel>
-                    </Grid>
-                    <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Margin="0,8,0,0">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="İlk görüldü" Binding="{Binding FirstSeen}"/>
-                            <DataGridTextColumn Header="En uzun bekleme" Binding="{Binding MaxWait}"/>
-                            <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
-                            <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
-                            <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
-                            <DataGridTextColumn Header="İstemci" Binding="{Binding Client}"/>
-                            <DataGridTextColumn Header="Bekleme" Binding="{Binding Wait}"/>
-                            <DataGridTextColumn Header="Bloklayan" Binding="{Binding BlockedBy}"/>
-                            <DataGridTextColumn Header="Kök bloklayıcı" Binding="{Binding Root}"/>
-                            <DataGridTextColumn Header="Bitiş" Binding="{Binding End}"/>
-                            <DataGridTextColumn Header="SQL (bekleyen)" Binding="{Binding Sql}" Width="*"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </DockPanel>
+                </Border>
             </TabItem>
 
             <!-- ============================================================ LONG TRANSACTIONS -->
-            <TabItem Header="  Uzun transaction'lar  " DataContext="{Binding LongTransactions}">
-                <DockPanel Margin="8">
-                    <DockPanel DockPanel.Dock="Top">
-                        <Button DockPanel.Dock="Right" Content="Yenile" Command="{Binding RefreshCommand}" Margin="0"/>
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Margin="0,0,0,2" Text="Eşikten uzun açık kalan transaction'lar (bloklasın ya da bloklamasın)"/>
-                            <TextBlock Foreground="{StaticResource Muted}" Text="{Binding Summary}"/>
-                        </StackPanel>
+            <TabItem Header="Uzun transaction'lar" DataContext="{Binding LongTransactions}">
+                <Border Style="{StaticResource CardPanel}" Margin="0">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                <Button Content="Yenile" Command="{Binding RefreshCommand}"/>
+                                <Button Content="CSV'ye aktar" Margin="0" Style="{StaticResource PrimaryButton}"
+                                        Command="{Binding DataContext.ExportLongTransactionsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        ToolTip="Tüm uzun transaction kayıtlarını SQL'in tamamıyla CSV olarak kaydeder"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Margin="0,0,0,2" Text="Eşikten uzun açık kalan transaction'lar  (bloklasın ya da bloklamasın)"/>
+                                <TextBlock Foreground="{StaticResource Muted}" Text="{Binding Summary}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBox DockPanel.Dock="Bottom" Height="90" Style="{StaticResource SqlBox}" Text="{Binding Selected.FullSql, Mode=OneWay}"/>
+                        <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="İlk görüldü" Binding="{Binding FirstSeen}"/>
+                                <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
+                                <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
+                                <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
+                                <DataGridTextColumn Header="İstemci" Binding="{Binding Client}"/>
+                                <DataGridTextColumn Header="Son durum" Binding="{Binding State}" ElementStyle="{StaticResource StateCell}"/>
+                                <DataGridTextColumn Header="Bekleme" Binding="{Binding Wait}"/>
+                                <DataGridTextColumn Header="Tx süresi" Binding="{Binding TxAge}"/>
+                                <DataGridTextColumn Header="Durum süresi" Binding="{Binding StateAge}"/>
+                                <DataGridTextColumn Header="Bitiş" Binding="{Binding End}"/>
+                                <DataGridTextColumn Header="SQL (son sorgu; tamamı, yatay kaydırın)" Binding="{Binding Sql}" Width="SizeToCells" MinWidth="420" ElementStyle="{StaticResource SqlCell}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
                     </DockPanel>
-                    <TextBox DockPanel.Dock="Bottom" Height="80" Style="{StaticResource SqlBox}" Text="{Binding Selected.FullSql, Mode=OneWay}"/>
-                    <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Margin="0,8,0,0">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="İlk görüldü" Binding="{Binding FirstSeen}"/>
-                            <DataGridTextColumn Header="PID" Binding="{Binding Pid}"/>
-                            <DataGridTextColumn Header="Veritabanı" Binding="{Binding Database}"/>
-                            <DataGridTextColumn Header="Kullanıcı" Binding="{Binding User}"/>
-                            <DataGridTextColumn Header="İstemci" Binding="{Binding Client}"/>
-                            <DataGridTextColumn Header="Son durum" Binding="{Binding State}"/>
-                            <DataGridTextColumn Header="Bekleme" Binding="{Binding Wait}"/>
-                            <DataGridTextColumn Header="Tx süresi" Binding="{Binding TxAge}"/>
-                            <DataGridTextColumn Header="Durum süresi" Binding="{Binding StateAge}"/>
-                            <DataGridTextColumn Header="Bitiş" Binding="{Binding End}"/>
-                            <DataGridTextColumn Header="SQL (son sorgu)" Binding="{Binding Sql}" Width="*"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </DockPanel>
+                </Border>
             </TabItem>
 
             <!-- ============================================================ COMPANY ALARM PREVIEW -->
-            <TabItem Header="  Alarm önizleme  " DataContext="{Binding AlarmPreview}">
+            <TabItem Header="Alarm önizleme" DataContext="{Binding AlarmPreview}">
                 <TabItem.Resources>
                     <DataTemplate DataType="{x:Type vm:AlarmTierViewModel}">
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" FontSize="13" Text="{Binding Title}" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                            <Border DockPanel.Dock="Top" CornerRadius="6" Padding="12,8" Margin="0,0,0,8">
+                            <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" FontSize="13" Text="{Binding Title}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <Border DockPanel.Dock="Top" CornerRadius="8" Padding="14,10" Margin="0,0,0,10">
                                 <Border.Style>
                                     <Style TargetType="Border">
                                         <Setter Property="Background" Value="{StaticResource Accent}"/>
@@ -373,127 +473,157 @@
                                     <DataGridTextColumn Header="max__wait__seconds" Binding="{Binding MaxWait}"/>
                                 </DataGrid.Columns>
                             </DataGrid>
-                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" Margin="0,10,0,0" Text="FORMDAKİ SQL ALANINA YAPIŞTIRILACAK METİN"/>
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" Margin="0,12,0,0" Text="FORMDAKİ SQL ALANINA YAPIŞTIRILACAK METİN"/>
                             <TextBox Style="{StaticResource SqlBox}" Text="{Binding Sql, Mode=OneWay}"/>
                         </DockPanel>
                     </DataTemplate>
                 </TabItem.Resources>
-                <DockPanel Margin="8">
-                    <StackPanel DockPanel.Dock="Top">
-                        <TextBlock Style="{StaticResource H2}" Margin="0,0,0,2" Text="Şirket alarm sorgusu: bu veriyle ne döndürürdü?"/>
-                        <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Text="{Binding Note}" Margin="0,0,0,8"/>
-                    </StackPanel>
-                    <ContentControl Content="{Binding Alarm}"/>
-                </DockPanel>
+                <Border Style="{StaticResource CardPanel}" Margin="0">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top">
+                            <TextBlock Style="{StaticResource CardTitle}" Margin="0,0,0,2" Text="Şirket alarm sorgusu: bu veriyle ne döndürürdü?"/>
+                            <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Text="{Binding Note}" Margin="0,0,0,10"/>
+                        </StackPanel>
+                        <ContentControl Content="{Binding Alarm}"/>
+                    </DockPanel>
+                </Border>
             </TabItem>
 
             <!-- ============================================================ SETTINGS -->
-            <TabItem Header="  Ayarlar  " DataContext="{Binding Settings}">
+            <TabItem Header="Ayarlar" DataContext="{Binding Settings}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <Grid Margin="12" MaxWidth="1100" HorizontalAlignment="Left">
+                    <Grid MaxWidth="1180" HorizontalAlignment="Left" Margin="0,0,12,0">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="520"/>
-                            <ColumnDefinition Width="24"/>
-                            <ColumnDefinition Width="*" MinWidth="360"/>
+                            <ColumnDefinition Width="540"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*" MinWidth="380"/>
                         </Grid.ColumnDefinitions>
 
                         <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Margin="0,0,0,6" Text="Veri kaynağı"/>
-                            <RadioButton Content="Demo (kurgusal veri, ağ bağlantısı yok)" IsChecked="{Binding IsDemo}" Margin="0,0,0,4"/>
-                            <StackPanel Orientation="Horizontal" Margin="20,0,0,6">
-                                <TextBlock Text="Senaryo:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <ComboBox Width="80" ItemsSource="{Binding ScenarioIds}" SelectedItem="{Binding DemoScenario}"/>
-                            </StackPanel>
-                            <RadioButton Content="Canlı – gerçek PostgreSQL (salt okunur)" IsChecked="{Binding IsLive}" Margin="0,0,0,4"/>
+                            <Border Style="{StaticResource CardPanel}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="Veri kaynağı"/>
+                                    <RadioButton Content="Demo (kurgusal veri, ağ bağlantısı yok)" IsChecked="{Binding IsDemo}" Margin="0,0,0,4"/>
+                                    <StackPanel Orientation="Horizontal" Margin="20,0,0,6">
+                                        <TextBlock Text="Senaryo:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <ComboBox Width="80" ItemsSource="{Binding ScenarioIds}" SelectedItem="{Binding DemoScenario}"/>
+                                    </StackPanel>
+                                    <RadioButton Content="Canlı – gerçek PostgreSQL (salt okunur)" IsChecked="{Binding IsLive}"/>
+                                </StackPanel>
+                            </Border>
 
-                            <TextBlock Style="{StaticResource H2}" Text="PostgreSQL bağlantısı"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                                <TextBlock Text="Sunucu" VerticalAlignment="Center"/><TextBox Grid.Column="1" Text="{Binding PgHost, UpdateSourceTrigger=PropertyChanged}"/>
-                                <TextBlock Grid.Row="1" Text="Port" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding PgPort}"/>
-                                <TextBlock Grid.Row="2" Text="Veritabanı" VerticalAlignment="Center"/><TextBox Grid.Row="2" Grid.Column="1" Text="{Binding PgDatabase}"/>
-                                <TextBlock Grid.Row="3" Text="Kullanıcı" VerticalAlignment="Center"/><TextBox Grid.Row="3" Grid.Column="1" Text="{Binding PgUser, UpdateSourceTrigger=PropertyChanged}"/>
-                                <TextBlock Grid.Row="4" Text="SSL" VerticalAlignment="Center"/><ComboBox Grid.Row="4" Grid.Column="1" Width="140" HorizontalAlignment="Left" Margin="0,0,0,6" ItemsSource="{Binding SslModes}" SelectedItem="{Binding PgSsl}"/>
-                                <TextBlock Grid.Row="5" Text="Şifre" VerticalAlignment="Center"/><PasswordBox x:Name="PgPassword" Grid.Row="5" Grid.Column="1"/>
-                            </Grid>
-                            <TextBlock Text="{Binding PgPasswordState}" Foreground="{StaticResource Muted}" Margin="130,0,0,6"/>
-                            <WrapPanel Margin="130,0,0,0">
-                                <Button Content="Şifreyi kaydet" Click="SavePgPassword_Click" ToolTip="Windows Credential Manager'a kaydeder"/>
-                                <Button Content="Sadece bu oturum" Click="SessionPgPassword_Click" ToolTip="Kaydetmez; uygulama kapanınca unutulur"/>
-                                <Button Content="Şifreyi sil" Click="DeletePgPassword_Click"/>
-                            </WrapPanel>
-                            <Button Content="Bağlantıyı test et" Click="TestConnection_Click" Margin="130,8,0,0" HorizontalAlignment="Left"/>
-                            <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="130,6,0,0"
-                                       Text="Bağlantı her zaman default_transaction_read_only=on ile açılır; sunucu bunu onaylamazsa izleme başlamaz. pg_stat_activity'de 'PgMonitor (read-only)' olarak görünür."/>
+                            <Border Style="{StaticResource CardPanel}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="PostgreSQL bağlantısı"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Text="Sunucu" VerticalAlignment="Center"/><TextBox Grid.Column="1" Text="{Binding PgHost, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <TextBlock Grid.Row="1" Text="Port" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding PgPort}"/>
+                                        <TextBlock Grid.Row="2" Text="Veritabanı" VerticalAlignment="Center"/><TextBox Grid.Row="2" Grid.Column="1" Text="{Binding PgDatabase}"/>
+                                        <TextBlock Grid.Row="3" Text="Kullanıcı" VerticalAlignment="Center"/><TextBox Grid.Row="3" Grid.Column="1" Text="{Binding PgUser, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <TextBlock Grid.Row="4" Text="SSL" VerticalAlignment="Center"/><ComboBox Grid.Row="4" Grid.Column="1" Width="140" HorizontalAlignment="Left" Margin="0,0,0,6" ItemsSource="{Binding SslModes}" SelectedItem="{Binding PgSsl}"/>
+                                        <TextBlock Grid.Row="5" Text="Şifre" VerticalAlignment="Center"/><PasswordBox x:Name="PgPassword" Grid.Row="5" Grid.Column="1"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding PgPasswordState}" Foreground="{StaticResource Muted}" Margin="130,0,0,6"/>
+                                    <WrapPanel Margin="130,0,0,0">
+                                        <Button Content="Şifreyi kaydet" Click="SavePgPassword_Click" ToolTip="Windows Credential Manager'a kaydeder"/>
+                                        <Button Content="Sadece bu oturum" Click="SessionPgPassword_Click" ToolTip="Kaydetmez; uygulama kapanınca unutulur"/>
+                                        <Button Content="Şifreyi sil" Click="DeletePgPassword_Click"/>
+                                    </WrapPanel>
+                                    <Button Content="Bağlantıyı test et" Click="TestConnection_Click" Margin="130,8,0,0" HorizontalAlignment="Left"/>
+                                    <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="130,8,0,0"
+                                               Text="Bağlantı her zaman default_transaction_read_only=on ile açılır; sunucu bunu onaylamazsa izleme başlamaz. pg_stat_activity'de 'PgMonitor (read-only)' olarak görünür."/>
+                                </StackPanel>
+                            </Border>
 
-                            <TextBlock Style="{StaticResource H2}" Text="E-posta"/>
-                            <CheckBox Content="Olaylarda e-posta gönder" IsChecked="{Binding MailEnabled}" Margin="0,0,0,6"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                                <TextBlock Text="SMTP sunucu" VerticalAlignment="Center"/><TextBox Grid.Column="1" Text="{Binding SmtpHost, UpdateSourceTrigger=PropertyChanged}"/>
-                                <TextBlock Grid.Row="1" Text="Port" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding SmtpPort}"/>
-                                <TextBlock Grid.Row="2" Text="Güvenlik" VerticalAlignment="Center"/><ComboBox Grid.Row="2" Grid.Column="1" Width="140" HorizontalAlignment="Left" Margin="0,0,0,6" ItemsSource="{Binding SmtpSecurities}" SelectedItem="{Binding SmtpSecurity}"/>
-                                <TextBlock Grid.Row="3" Text="Kullanıcı (ops.)" VerticalAlignment="Center"/><TextBox Grid.Row="3" Grid.Column="1" Text="{Binding SmtpUser, UpdateSourceTrigger=PropertyChanged}"/>
-                                <TextBlock Grid.Row="4" Text="Şifre" VerticalAlignment="Center"/><PasswordBox x:Name="SmtpPassword" Grid.Row="4" Grid.Column="1"/>
-                                <TextBlock Grid.Row="5" Text="Gönderen" VerticalAlignment="Center"/><TextBox Grid.Row="5" Grid.Column="1" Text="{Binding MailFrom}"/>
-                                <TextBlock Grid.Row="6" Text="Alıcılar" VerticalAlignment="Center"/><TextBox Grid.Row="6" Grid.Column="1" Text="{Binding MailTo}" ToolTip="Birden fazla adresi ; ile ayırın"/>
-                                <TextBlock Grid.Row="7" Text="Mailde SQL (karakter)" VerticalAlignment="Center"/><TextBox Grid.Row="7" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding SqlMaxChars}" ToolTip="0 = mailde SQL yok"/>
-                            </Grid>
-                            <TextBlock Text="{Binding SmtpPasswordState}" Foreground="{StaticResource Muted}" Margin="130,0,0,6"/>
-                            <CheckBox Content="Önem arttığında da gönder (en fazla 10 dk'da bir)" IsChecked="{Binding SendOnEscalation}" Margin="130,0,0,6"/>
-                            <WrapPanel Margin="130,0,0,0">
-                                <Button Content="Şifreyi kaydet" Click="SaveSmtpPassword_Click"/>
-                                <Button Content="Sadece bu oturum" Click="SessionSmtpPassword_Click"/>
-                                <Button Content="Şifreyi sil" Click="DeleteSmtpPassword_Click"/>
-                                <Button Content="Test maili gönder" Click="TestMail_Click"/>
-                            </WrapPanel>
+                            <Border Style="{StaticResource CardPanel}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="E-posta"/>
+                                    <CheckBox Content="Olaylarda e-posta gönder" IsChecked="{Binding MailEnabled}" Margin="0,0,0,8"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Text="SMTP sunucu" VerticalAlignment="Center"/><TextBox Grid.Column="1" Text="{Binding SmtpHost, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <TextBlock Grid.Row="1" Text="Port" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding SmtpPort}"/>
+                                        <TextBlock Grid.Row="2" Text="Güvenlik" VerticalAlignment="Center"/><ComboBox Grid.Row="2" Grid.Column="1" Width="140" HorizontalAlignment="Left" Margin="0,0,0,6" ItemsSource="{Binding SmtpSecurities}" SelectedItem="{Binding SmtpSecurity}"/>
+                                        <TextBlock Grid.Row="3" Text="Kullanıcı (ops.)" VerticalAlignment="Center"/><TextBox Grid.Row="3" Grid.Column="1" Text="{Binding SmtpUser, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <TextBlock Grid.Row="4" Text="Şifre" VerticalAlignment="Center"/><PasswordBox x:Name="SmtpPassword" Grid.Row="4" Grid.Column="1"/>
+                                        <TextBlock Grid.Row="5" Text="Gönderen" VerticalAlignment="Center"/><TextBox Grid.Row="5" Grid.Column="1" Text="{Binding MailFrom}"/>
+                                        <TextBlock Grid.Row="6" Text="Alıcılar" VerticalAlignment="Center"/><TextBox Grid.Row="6" Grid.Column="1" Text="{Binding MailTo}" ToolTip="Birden fazla adresi ; ile ayırın"/>
+                                        <TextBlock Grid.Row="7" Text="Mailde SQL (karakter)" VerticalAlignment="Center"/><TextBox Grid.Row="7" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding SqlMaxChars}" ToolTip="0 = mailde SQL yok"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding SmtpPasswordState}" Foreground="{StaticResource Muted}" Margin="130,0,0,6"/>
+                                    <CheckBox Content="Önem arttığında da gönder (en fazla 10 dk'da bir)" IsChecked="{Binding SendOnEscalation}" Margin="130,0,0,8"/>
+                                    <WrapPanel Margin="130,0,0,0">
+                                        <Button Content="Şifreyi kaydet" Click="SaveSmtpPassword_Click"/>
+                                        <Button Content="Sadece bu oturum" Click="SessionSmtpPassword_Click"/>
+                                        <Button Content="Şifreyi sil" Click="DeleteSmtpPassword_Click"/>
+                                        <Button Content="Test maili gönder" Click="TestMail_Click"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2">
-                            <TextBlock Style="{StaticResource H2}" Margin="0,0,0,6" Text="Örnekleme (canlı mod)"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                                <TextBlock Text="Normal aralık (sn, en az 5)" VerticalAlignment="Center"/><TextBox Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding NormalInterval}"/>
-                                <TextBlock Grid.Row="1" Text="Olay sırasında aralık (sn, en az 2)" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding IncidentInterval}"/>
-                            </Grid>
-                            <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap"
-                                       Text="Her örnek 2 hafif okuma sorgusudur; tek bağlantı kullanılır. pg_blocking_pids yalnızca en uzun bekleyen 50 session için çağrılır. Hatalı şifre veya yetki hatasında tekrar denenmez."/>
+                            <Border Style="{StaticResource CardPanel}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="Örnekleme (canlı mod)"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Text="Normal aralık (sn, en az 5)" VerticalAlignment="Center"/><TextBox Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding NormalInterval}"/>
+                                        <TextBlock Grid.Row="1" Text="Olay sırasında aralık (sn, en az 2)" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding IncidentInterval}"/>
+                                    </Grid>
+                                    <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                               Text="Her örnek 2 hafif okuma sorgusudur; tek bağlantı kullanılır. pg_blocking_pids yalnızca en uzun bekleyen 50 session için çağrılır. Hatalı şifre veya yetki hatasında tekrar denenmez."/>
+                                </StackPanel>
+                            </Border>
 
-                            <TextBlock Style="{StaticResource H2}" Text="Eşikler"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                                <TextBlock Grid.Row="4" Text="Kaydedilecek en kısa lock beklemesi (sn)" VerticalAlignment="Center"/><TextBox Grid.Row="4" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding RecordLockWaitSeconds}" ToolTip="Bu süreden uzun her lock beklemesi 'Lock beklemeleri' sekmesine kaydedilir (olay açmaz, mail atmaz)"/>
-                                <TextBlock Grid.Row="3" Text="Uzun transaction eşiği (dk)" VerticalAlignment="Center"/><TextBox Grid.Row="3" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding LongTxMinutes}" ToolTip="Bu süreden uzun açık transaction'lar listelenir ve kaydedilir (olay açmaz, mail atmaz)"/>
-                                <TextBlock Text="Lock bekleme eşiği (sn)" VerticalAlignment="Center"/><TextBox Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding LockWaitSeconds}"/>
-                                <TextBlock Grid.Row="1" Text="Yüksek: bekleyen sayısı ≥" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding HighWaiters}"/>
-                                <TextBlock Grid.Row="2" Text="Kritik: bekleyen sayısı ≥" VerticalAlignment="Center"/><TextBox Grid.Row="2" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding CriticalWaiters}"/>
-                            </Grid>
+                            <Border Style="{StaticResource CardPanel}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="Eşikler"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Grid.Row="4" Text="Kaydedilecek en kısa lock beklemesi (sn)" VerticalAlignment="Center"/><TextBox Grid.Row="4" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding RecordLockWaitSeconds}" ToolTip="Bu süreden uzun her lock beklemesi 'Lock beklemeleri' sekmesine kaydedilir (olay açmaz, mail atmaz)"/>
+                                        <TextBlock Grid.Row="3" Text="Uzun transaction eşiği (dk)" VerticalAlignment="Center"/><TextBox Grid.Row="3" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding LongTxMinutes}" ToolTip="Bu süreden uzun açık transaction'lar listelenir ve kaydedilir (olay açmaz, mail atmaz)"/>
+                                        <TextBlock Text="Lock bekleme eşiği (sn)" VerticalAlignment="Center"/><TextBox Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding LockWaitSeconds}"/>
+                                        <TextBlock Grid.Row="1" Text="Yüksek: bekleyen sayısı ≥" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding HighWaiters}"/>
+                                        <TextBlock Grid.Row="2" Text="Kritik: bekleyen sayısı ≥" VerticalAlignment="Center"/><TextBox Grid.Row="2" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding CriticalWaiters}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
 
-                            <TextBlock Style="{StaticResource H2}" Text="Veritabanı → uygulama adı"/>
-                            <TextBox Text="{Binding DatabaseApps}" AcceptsReturn="True" Height="110" FontFamily="Consolas" VerticalScrollBarVisibility="Auto"
-                                     ToolTip="Her satıra bir eşleşme: veritabani_adi=Uygulama Adı"/>
-                            <TextBlock Foreground="{StaticResource Muted}" Text="Her satır: veritabani_adi=Uygulama Adı"/>
+                            <Border Style="{StaticResource CardPanel}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="Veritabanı → uygulama adı"/>
+                                    <TextBox Text="{Binding DatabaseApps}" AcceptsReturn="True" Height="110" FontFamily="Consolas" VerticalScrollBarVisibility="Auto"
+                                             ToolTip="Her satıra bir eşleşme: veritabani_adi=Uygulama Adı"/>
+                                    <TextBlock Foreground="{StaticResource Muted}" Text="Her satır: veritabani_adi=Uygulama Adı"/>
+                                </StackPanel>
+                            </Border>
 
-                            <TextBlock Style="{StaticResource H2}" Text="Depolama"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                                <TextBlock Text="En fazla boyut (MB)" VerticalAlignment="Center"/><TextBox Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding MaxStorageMb}"/>
-                                <TextBlock Grid.Row="1" Text="Kapanan olayları sakla (gün)" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding IncidentRetentionDays}"/>
-                            </Grid>
+                            <Border Style="{StaticResource CardPanel}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="Depolama ve laptop"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Text="En fazla boyut (MB)" VerticalAlignment="Center"/><TextBox Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding MaxStorageMb}"/>
+                                        <TextBlock Grid.Row="1" Text="Kapanan olayları sakla (gün)" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding IncidentRetentionDays}"/>
+                                    </Grid>
+                                    <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                               Text="Saklama süresi dolan kapanmış olaylar otomatik silinir. Silinmesini istemediğiniz kayıtlar için 'Veriyi yedekle' ya da Olaylar sekmesindeki 'Dışa aktar → arşivle' kullanılabilir."/>
+                                    <CheckBox Content="Prizdeyken bilgisayarı uyutma (sadece uygulama açıkken)" IsChecked="{Binding KeepAwake}"/>
+                                    <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Text="Kapak kapanırsa yine uyur. Uyku ve VPN kesintileri kaydedilir ve hiçbir zaman 'düzeldi' sayılmaz."/>
+                                </StackPanel>
+                            </Border>
 
-                            <TextBlock Style="{StaticResource H2}" Text="Laptop"/>
-                            <CheckBox Content="Prizdeyken bilgisayarı uyutma (sadece uygulama açıkken)" IsChecked="{Binding KeepAwake}"/>
-                            <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                       Text="Kapak kapanırsa yine uyur. Uyku ve VPN kesintileri kaydedilir ve hiçbir zaman 'düzeldi' sayılmaz."/>
-
-                            <Button Content="Kaydet ve uygula" Command="{Binding DataContext.SaveAndApplyCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                    Margin="0,18,0,0" HorizontalAlignment="Left" FontWeight="SemiBold" Padding="18,6"/>
-                            <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,12,0,0">
+                            <Button Content="Kaydet ve uygula" Style="{StaticResource PrimaryButton}" Command="{Binding DataContext.SaveAndApplyCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    HorizontalAlignment="Left" Padding="22,8"/>
+                            <Border Style="{StaticResource CardPanel}" Margin="0,12,0,12">
                                 <TextBlock Text="{Binding Message}" TextWrapping="Wrap" MinHeight="40"/>
                             </Border>
                         </StackPanel>
