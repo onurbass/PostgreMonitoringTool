@@ -10,6 +10,8 @@
     <Deterministic>true</Deterministic>
     <NoWarn>$(NoWarn);CA1848;CA1716</NoWarn>
     <!-- Supply chain: exact package graph in packages.lock.json; known-vulnerable packages (direct or transitive) fail the build. -->
+    <!-- Release builds (the company package) carry no debug symbols. -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>

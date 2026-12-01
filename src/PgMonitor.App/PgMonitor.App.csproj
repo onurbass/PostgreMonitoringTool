@@ -10,8 +10,11 @@
     <AssemblyTitle>PgMonitor - PostgreSQL lock monitoring (read-only)</AssemblyTitle>
     <Description>PgMonitor - PostgreSQL lock monitoring (read-only)</Description>
     <Version>1.0.0</Version>
-    <!-- Lock file covers the runtime used by the company package (dotnet publish -r win-x64). -->
-    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Company package (dotnet publish -c Release): one self-contained exe plus six native DLLs, nothing extracted
+         to %TEMP% at run time. Kept here (not on the command line) so the lock files stay stable. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
     <Copyright>See LICENSE</Copyright>
   </PropertyGroup>
   <ItemGroup>

@@ -93,7 +93,7 @@ Kayıt dosyası yalnızca senin Windows kullanıcının klasöründedir. Dışa 
 Paketi .NET 10 SDK kurulu **kendi bilgisayarında** hazırla:
 
 ```powershell
-dotnet publish src/PgMonitor.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o publish
+dotnet publish src/PgMonitor.App -c Release -o publish
 ```
 
 `publish` klasöründe 7 dosya oluşur: `PgMonitor.exe` (~165 MB, .NET çalışma ortamı içinde gelir) ve yanında WPF ile
