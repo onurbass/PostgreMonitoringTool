@@ -96,18 +96,28 @@ Paketi .NET 10 SDK kurulu **kendi bilgisayarında** hazırla:
 dotnet publish src/PgMonitor.App -c Release -o publish
 ```
 
-`publish` klasöründe 7 dosya oluşur: `PgMonitor.exe` (~165 MB, .NET çalışma ortamı içinde gelir) ve yanında WPF ile
-SQLite'ın 6 yerel DLL'i. Hedef bilgisayarda .NET kurulu olması gerekmez. Uygulama çalışırken TEMP klasörüne dosya çıkarmaz.
+`publish` klasöründe **tek bir dosya** oluşur: `PgMonitor.exe` (~75 MB). .NET çalışma ortamı içinde gelir; hedef
+bilgisayarda .NET kurulu olması gerekmez. Taşıman gereken tek şey bu exe'dir.
 
-Dosyaların SHA-256 özetlerini al. Bunlar beyaz liste başvurusu ve taşıma sonrası kontrol için gerekir:
+Exe'nin SHA-256 özetini al. Bu, beyaz liste başvurusu ve taşıma sonrası kontrol için gerekir:
 
 ```powershell
-Get-FileHash publish\* -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS.txt
+Get-FileHash publish\PgMonitor.exe -Algorithm SHA256
 ```
 
-Şirket laptop'unda klasörü BT'nin göstereceği yere koy (tercihen `C:\Program Files\PgMonitor`, bkz. bölüm 3a) ve
-`PgMonitor.exe`'yi çalıştır. Yönetici yetkisi gerekmez. Taşıdıktan sonra aynı `Get-FileHash` komutunu şirket
-bilgisayarında da çalıştır; özetler `SHA256SUMS.txt` ile aynı olmalı.
+Şirket laptop'unda exe'yi BT'nin göstereceği yere koy (tercihen `C:\Program Files\PgMonitor`, bkz. bölüm 3a) ve
+çalıştır. Yönetici yetkisi gerekmez. Taşıdıktan sonra aynı komutu şirket bilgisayarında da çalıştır; özet aynı olmalı.
+
+**Bilmen gereken:** Exe'nin içinde WPF ve SQLite'ın 6 küçük yerel DLL'i vardır. İlk açılışta bunları
+`%TEMP%\.net\PgMonitor\` altına bir kez çıkarır ve oradan yükler. Şirketin uygulama denetimi TEMP'ten DLL yüklemeyi
+engelliyorsa uygulama açılmaz. O durumda paketi şöyle hazırla:
+
+```powershell
+dotnet publish src/PgMonitor.App -c Release -p:SingleExe=false -o publish
+```
+
+Bu sürümde `PgMonitor.exe` (~160 MB) ve yanında 6 DLL olur, hiçbir şey TEMP'e çıkarılmaz. Bu durumda klasörün tamamını
+taşı ve özeti `Get-FileHash publish\*` ile tüm dosyalar için al.
 
 ### B. Geliştirme için kaynak koddan çalıştırma (sadece kendi bilgisayarında)
 
@@ -134,7 +144,7 @@ için uygun değildir.
 1. En iyisi: Kaynak kodu şirketin kendi Git sunucusuna (Azure DevOps, GitLab vb.) al. Paketi şirketin derleme hattı
    üretsin ve şirket sertifikasıyla imzalasın. Beyaz liste imzaya (publisher) göre yapılır; güncellemelerde yeni başvuru
    gerekmez.
-2. Bu mümkün değilse: A yoluyla tek bir sürüm paketi hazırla ve BT'ye `SHA256SUMS.txt` ile birlikte ver. BT dosyaları
+2. Bu mümkün değilse: A yoluyla tek bir sürüm paketi hazırla ve BT'ye SHA-256 özetiyle birlikte ver. BT dosyaları
    `C:\Program Files\PgMonitor` gibi sadece yöneticinin yazabildiği bir yere koysun, beyaz listeyi de özete ya da bu yola
    göre tanımlasın. Kullanıcının yazabildiği bir klasöre (Masaüstü, İndirilenler, `%LOCALAPPDATA%`) yol kuralı
    **verilmemeli**, çünkü oradaki exe'yi herkes değiştirebilir.
@@ -144,8 +154,8 @@ için uygun değildir.
 
 | Konu | Bilgi |
 |---|---|
-| Uygulama | PgMonitor 1.0.0: PostgreSQL lock ve uzun transaction izleme, olay kaydı ve e-posta uyarısı. Masaüstü (WPF) uygulaması. |
-| Dosyalar | `PgMonitor.exe` ve 6 DLL: `D3DCompiler_47_cor3.dll`, `e_sqlite3.dll`, `PenImc_cor3.dll`, `PresentationNative_cor3.dll`, `vcruntime140_cor3.dll`, `wpfgfx_cor3.dll`. SHA-256 özetleri ekte. İmzasız (kişisel derleme). |
+| Uygulama | PgMonitor 1.0.0: PostgreSQL lock ve uzun transaction izleme, olay kaydı ve rapor. Masaüstü (WPF) uygulaması. |
+| Dosyalar | Tek dosya: `PgMonitor.exe` (SHA-256 özeti ekte). İmzasız (kişisel derleme). İlk açılışta içindeki 6 Microsoft/SQLite DLL'ini (`D3DCompiler_47_cor3.dll`, `e_sqlite3.dll`, `PenImc_cor3.dll`, `PresentationNative_cor3.dll`, `vcruntime140_cor3.dll`, `wpfgfx_cor3.dll`) `%TEMP%\.net\PgMonitor\` altına çıkarıp yükler. |
 | Yetki | Yönetici yetkisi gerekmez. Servis kurmaz, kayıt defterine yazmaz, Windows açılışında kendiliğinden başlamaz. |
 | Ağ (giden) | Yalnızca PostgreSQL sunucusu (TCP 5432). Mail göndermez; internet, telemetri ve güncelleme denetimi yoktur. |
 | Ağ (gelen) | Hiçbir port dinlemez. |
