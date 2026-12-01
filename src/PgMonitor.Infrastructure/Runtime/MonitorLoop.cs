@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using PgMonitor.Core.Incidents;
 using PgMonitor.Core.Model;
 using PgMonitor.Core.Transactions;
-using PgMonitor.Infrastructure.Notifications;
 using PgMonitor.Infrastructure.Postgres;
 using PgMonitor.Infrastructure.Storage;
 
@@ -17,7 +16,6 @@ public sealed record MonitorOptions
     public TimeSpan IncidentInterval { get; init; } = TimeSpan.FromSeconds(2);
     public TimeSpan MaxBackoff { get; init; } = TimeSpan.FromSeconds(60);
     public TimeSpan MaintenanceEvery { get; init; } = TimeSpan.FromHours(1);
-    public TimeSpan MailCheckEvery { get; init; } = TimeSpan.FromSeconds(15);
 }
 
 /// <summary>Everything the UI needs after one cycle. Immutable.</summary>
@@ -34,8 +32,6 @@ public sealed record MonitorSnapshot
     public string? StorageError { get; init; }
     public StorageReport? Storage { get; init; }
     public bool StorageOverCap { get; init; }
-    public OutboxCounts? Mail { get; init; }
-    public string? MailError { get; init; }
     public ServerCapabilities? Capabilities { get; init; }
 
     /// <summary>Transactions currently open longer than the threshold (whether or not they block anyone).</summary>
@@ -49,8 +45,8 @@ public sealed record MonitorSnapshot
 }
 
 /// <summary>
-/// The monitoring pipeline: source → engine → recorder → notifier, one sample at a time (never overlapping).
-/// Mail sending runs on its own loop, so SMTP problems never delay sampling. A failure in one stage is logged
+/// The monitoring pipeline: source → engine → recorder, one sample at a time (never overlapping).
+/// It sends nothing anywhere: no mail, no network other than the sample source. A failure in one stage is logged
 /// (type only, never SQL or secrets) and the loop continues.
 /// </summary>
 public sealed partial class MonitorLoop
@@ -60,8 +56,6 @@ public sealed partial class MonitorLoop
     private readonly ISampleSource _source;
     private readonly IMonitorStore _store;
     private readonly MonitorOptions _options;
-    private readonly MailNotifier? _notifier;
-    private readonly OutboxWorker? _outbox;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly EvidenceRecorder _recorder;
@@ -75,8 +69,7 @@ public sealed partial class MonitorLoop
     private DateTimeOffset _lastMaintenance = DateTimeOffset.MinValue;
     private MaintenanceResult? _maintenance;
 
-    public MonitorLoop(ISampleSource source, IMonitorStore store, MonitorOptions options, MailNotifier? notifier, OutboxWorker? outbox,
-        TimeProvider time, ILogger<MonitorLoop> logger)
+    public MonitorLoop(ISampleSource source, IMonitorStore store, MonitorOptions options, TimeProvider time, ILogger<MonitorLoop> logger)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(store);
@@ -86,8 +79,6 @@ public sealed partial class MonitorLoop
         _source = source;
         _store = store;
         _options = options;
-        _notifier = notifier;
-        _outbox = outbox;
         _time = time;
         _logger = logger;
         _recorder = new EvidenceRecorder(store, options.Recorder);
@@ -149,15 +140,6 @@ public sealed partial class MonitorLoop
             LogStorageFailed(storageError);
         }
 
-        try
-        {
-            _notifier?.OnResult(sample, result);
-        }
-        catch (Exception ex)
-        {
-            LogNotifyFailed(ex.GetType().Name);
-        }
-
         var now = _time.GetUtcNow();
         if (now - _lastMaintenance >= _options.MaintenanceEvery)
         {
@@ -184,18 +166,6 @@ public sealed partial class MonitorLoop
             _recent.RemoveRange(0, _recent.Count - MaxRecentEvents);
         }
 
-        OutboxCounts? mail = null;
-        try
-        {
-            mail = _notifier is null ? null : _store.MailCounts();
-        }
-#pragma warning disable CA1031
-        catch (Exception)
-#pragma warning restore CA1031
-        {
-            // counts are informational only
-        }
-
         Latest = new MonitorSnapshot
         {
             Source = _source.Kind,
@@ -209,8 +179,6 @@ public sealed partial class MonitorLoop
             StorageError = storageError,
             Storage = _maintenance?.Report,
             StorageOverCap = _maintenance?.OverCapWithOpenIncidents ?? false,
-            Mail = mail,
-            MailError = _outbox?.LastError,
             Capabilities = (_source as PostgresSampleSource)?.Capabilities,
             LongTransactions = _longTx.Current,
             LockWaitChanges = lockWaitEvents.Count,
@@ -231,11 +199,10 @@ public sealed partial class MonitorLoop
         return _state.Phase == IncidentPhase.Healthy ? _options.NormalInterval : _options.IncidentInterval;
     }
 
-    /// <summary>Runs until cancelled. Sampling and mail sending are separate loops.</summary>
+    /// <summary>Runs until cancelled.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         Start();
-        var mailLoop = _outbox is null ? Task.CompletedTask : MailLoopAsync(cancellationToken);
         try
         {
             while (!cancellationToken.IsCancellationRequested)
@@ -274,36 +241,6 @@ public sealed partial class MonitorLoop
             {
                 LogStorageFailed(ex.GetType().Name);
             }
-            await mailLoop.ConfigureAwait(false);
-        }
-    }
-
-    private async Task MailLoopAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                try
-                {
-                    await _outbox!.ProcessAsync(cancellationToken).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    break;
-                }
-#pragma warning disable CA1031
-                catch (Exception ex)
-#pragma warning restore CA1031
-                {
-                    LogNotifyFailed(ex.GetType().Name);
-                }
-                await Task.Delay(_options.MailCheckEvery, _time, cancellationToken).ConfigureAwait(false);
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // normal shutdown
         }
     }
 
@@ -318,9 +255,6 @@ public sealed partial class MonitorLoop
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Storage failure: {ErrorType}")]
     private partial void LogStorageFailed(string errorType);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Notification failure: {ErrorType}")]
-    private partial void LogNotifyFailed(string errorType);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Monitoring cycle failed: {ErrorType}")]
     private partial void LogCycleFailed(string errorType);

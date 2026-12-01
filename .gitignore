@@ -67,3 +67,9 @@ appsettings.local.json
 
 # Contains real company database names; keep local only
 sql.txt
+# Publish output and exported evidence (contain SQL text, user names, IPs): never commit
+publish/
+pgmonitor-arsiv-*/
+olay-*.html
+*.csv
+*.eml

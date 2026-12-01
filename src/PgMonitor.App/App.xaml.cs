@@ -105,7 +105,7 @@ public partial class App : System.Windows.Application
         menu.Items.Add("Çıkış (izlemeyi durdur)", null, async (_, _) => await ExitAsync().ConfigureAwait(true));
         _tray = new WinForms.NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.Shield,
+            Icon = System.Drawing.SystemIcons.Application, // not a shield: this is not a security product
             Text = "PgMonitor – PostgreSQL lock izleme",
             Visible = true,
             ContextMenuStrip = menu,

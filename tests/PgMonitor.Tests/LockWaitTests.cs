@@ -135,7 +135,7 @@ public sealed class LockWaitTests : IDisposable
         using (var store = new SqliteMonitorStore(path))
         {
             var source = new SimulatedSampleSource(s);
-            var loop = new MonitorLoop(source, store, new MonitorOptions(), null, null, new ManualTime(s.Start), new ListLogger<MonitorLoop>());
+            var loop = new MonitorLoop(source, store, new MonitorOptions(), new ManualTime(s.Start), new ListLogger<MonitorLoop>());
             var changes = 0;
             loop.Updated += (_, snap) => changes += snap.LockWaitChanges;
             while (!source.IsExhausted)

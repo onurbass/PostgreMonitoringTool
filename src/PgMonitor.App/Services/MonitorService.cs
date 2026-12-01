@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using PgMonitor.Core.Simulation;
-using PgMonitor.Infrastructure.Notifications;
 using PgMonitor.Infrastructure.Postgres;
 using PgMonitor.Infrastructure.Runtime;
 using PgMonitor.Infrastructure.Security;
@@ -12,8 +11,8 @@ namespace PgMonitor.App.Services;
 public sealed record ConnectionTestResult(bool Ok, string Summary);
 
 /// <summary>
-/// Owns the running pipeline for the current settings: builds the source (demo or live), store, notifier and loop,
-/// and restarts them when settings change. Demo mode opens no network connection and sends no real mail.
+/// Owns the running pipeline for the current settings: builds the source (demo or live), store and loop,
+/// and restarts them when settings change. Demo mode opens no network connection.
 /// </summary>
 public sealed class MonitorService(AppPaths paths, LayeredCredentialStore credentials, ILoggerFactory loggers, TimeSpan? demoInterval = null) : IAsyncDisposable
 {
@@ -42,24 +41,6 @@ public sealed class MonitorService(AppPaths paths, LayeredCredentialStore creden
 
         SourceHolder holder = demo ? DemoSource(settings) : LiveSource(settings);
 
-        var email = demo
-            ? settings.Email with
-            {
-                Enabled = true,
-                From = string.IsNullOrWhiteSpace(settings.Email.From) ? "pgmonitor@example.test" : settings.Email.From,
-                To = settings.Email.To.Count > 0 ? settings.Email.To : ["demo@example.test"],
-            }
-            : settings.Email;
-
-        MailNotifier? notifier = null;
-        OutboxWorker? outbox = null;
-        if (email.Enabled)
-        {
-            IEmailSender sender = demo ? new FileDropEmailSender(Paths.MailDrop) : new SmtpEmailSender(email, Credentials);
-            notifier = new MailNotifier(store, email, new MailComposer(email, settings.DatabaseApps), simulated: demo);
-            outbox = new OutboxWorker(store, sender, email, time);
-        }
-
         var step = demoInterval ?? TimeSpan.FromMilliseconds(500);
         var options = demo
             // Demo runs faster than real time so an incident shows up within a minute; the engine uses sample time.
@@ -69,11 +50,10 @@ public sealed class MonitorService(AppPaths paths, LayeredCredentialStore creden
                 Storage = settings.Storage,
                 NormalInterval = step,
                 IncidentInterval = step,
-                MailCheckEvery = TimeSpan.FromSeconds(2),
             }
             : settings.Sampling.ToOptions(settings);
 
-        var loop = new MonitorLoop(holder.Source, store, options, notifier, outbox, time, loggers.CreateLogger<MonitorLoop>());
+        var loop = new MonitorLoop(holder.Source, store, options, time, loggers.CreateLogger<MonitorLoop>());
         loop.Updated += (_, s) => SnapshotReceived?.Invoke(this, s);
 
         Store = store;
@@ -136,20 +116,6 @@ public sealed class MonitorService(AppPaths paths, LayeredCredentialStore creden
             $"Görünen session: {sample.Sessions.Count}, ayrıntısı gizli: {redacted}\n" +
             $"Sorgu süreleri: {timing}\n" +
             $"Sorgu metni sınırı: {caps.QueryTextLimitBytes} bayt");
-    }
-
-    public async Task SendTestMailAsync(EmailSettings email, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(email);
-        var message = new MimeKit.MimeMessage();
-        message.From.Add(MimeKit.MailboxAddress.Parse(email.From));
-        foreach (var to in email.To)
-        {
-            message.To.Add(MimeKit.MailboxAddress.Parse(to));
-        }
-        message.Subject = "[PgMonitor] Test maili";
-        message.Body = new MimeKit.TextPart("plain") { Text = "PgMonitor test maili. Bu mail geldiyse SMTP ayarları çalışıyor." };
-        await new SmtpEmailSender(email, Credentials).SendAsync(message, ct).ConfigureAwait(false);
     }
 
     private static SourceHolder DemoSource(AppSettings settings)

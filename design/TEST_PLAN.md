@@ -1,5 +1,8 @@
 # TEST_PLAN.md - How we test without the company database
 
+> **Update 2026-12-01 (D23):** e-mail and the alarm preview were removed; their tests (NotificationTests, AlarmQueryTests)
+> were deleted. Mail-related items below are history.
+
 Status: **v2 (2026-11-17).** Tests run with `dotnet test` on this machine. Only results that were actually run are reported.
 
 ## 1. Rules

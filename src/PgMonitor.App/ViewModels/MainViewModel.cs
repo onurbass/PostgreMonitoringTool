@@ -38,11 +38,8 @@ public sealed partial class MainViewModel : ObservableObject
         Settings = new SettingsViewModel();
         LongTransactions = new LongTransactionsViewModel(() => _service.Store, () => _service.Settings.DatabaseApps);
         LockWaits = new LockWaitsViewModel(() => _service.Store, () => _service.Settings.DatabaseApps);
-        AlarmPreview = new AlarmPreviewViewModel();
         _service.SnapshotReceived += OnSnapshot;
     }
-
-    public AlarmPreviewViewModel AlarmPreview { get; }
 
     public DashboardViewModel Dashboard { get; }
     public IncidentsViewModel Incidents { get; }
@@ -106,7 +103,6 @@ public sealed partial class MainViewModel : ObservableObject
                     $"{(r.TotalBytes / 1024.0 / 1024.0):0.0} MB (WAL {(r.WalBytes / 1024.0 / 1024.0):0.0} MB) • {r.IncidentCount} olay • {r.AggregateRows} dakika özeti");
             }
             Dashboard.Apply(s, _service.Settings.DatabaseApps, _storageLine);
-            AlarmPreview.Apply(s, _service.Settings.DatabaseApps);
 
             var incidentId = s.State.Incident?.Id ?? 0;
             var changed = s.RecentEvents.Count > 0 && s.RecentEvents[^1].At >= (s.Sample?.SampledAt ?? DateTimeOffset.MaxValue);
@@ -281,29 +277,6 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.Message = "PostgreSQL şifresi silindi.";
     }
 
-    public void SaveSmtpPassword(string password, bool persist)
-    {
-        if (Settings.SmtpTarget() is not { } target || string.IsNullOrEmpty(password))
-        {
-            Settings.Message = "SMTP sunucusu, kullanıcı ve şifre girilmeli.";
-            return;
-        }
-        var store = persist ? _service.Credentials.Saved : _service.Credentials.Session;
-        store.Write(target, Settings.SmtpUser.Trim(), password);
-        Settings.RefreshPasswordStates(_service.Credentials);
-        Settings.Message = persist ? "SMTP şifresi Windows Credential Manager'a kaydedildi." : "SMTP şifresi sadece bu oturum için tutuluyor.";
-    }
-
-    public void DeleteSmtpPassword()
-    {
-        if (Settings.SmtpTarget() is { } target)
-        {
-            _service.Credentials.Delete(target);
-        }
-        Settings.RefreshPasswordStates(_service.Credentials);
-        Settings.Message = "SMTP şifresi silindi.";
-    }
-
     public async Task TestConnectionAsync(string? typedPassword)
     {
         var pg = Settings.BuildPostgres();
@@ -326,40 +299,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    public async Task SendTestMailAsync()
-    {
-        var email = Settings.BuildEmail(_service.Settings.Email) with { Enabled = true };
-        var errors = (_service.Settings with { Email = email }).Validate().Where(e => !e.Contains("PostgreSQL", StringComparison.Ordinal)).ToList();
-        if (errors.Count > 0)
-        {
-            Settings.Message = "Test maili gönderilemedi:\n• " + string.Join("\n• ", errors);
-            return;
-        }
-        Busy = true;
-        Settings.Message = "Test maili gönderiliyor…";
-        try
-        {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            await _service.SendTestMailAsync(email, cts.Token).ConfigureAwait(true);
-            Settings.Message = $"Test maili gönderildi: {string.Join(", ", email.To)}";
-        }
-#pragma warning disable CA1031 // Shown to the user as a type name only; never crash the UI.
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            Settings.Message = $"Test maili gönderilemedi: {ex.GetType().Name}";
-        }
-        finally
-        {
-            Busy = false;
-        }
-    }
-
     [RelayCommand]
     private void OpenDataFolder() => OpenFolder(_service.Paths.Root);
-
-    [RelayCommand]
-    private void OpenMailFolder() => OpenFolder(_service.Paths.MailDrop);
 
     private static void OpenFolder(string path)
     {

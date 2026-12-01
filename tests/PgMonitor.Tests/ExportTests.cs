@@ -83,7 +83,7 @@ public sealed class ExportTests : IDisposable
     {
         var store = new SqliteMonitorStore(path);
         var source = new SimulatedSampleSource(scenario);
-        var loop = new MonitorLoop(source, store, new MonitorOptions(), null, null, new ManualTime(scenario.Start), new ListLogger<MonitorLoop>());
+        var loop = new MonitorLoop(source, store, new MonitorOptions(), new ManualTime(scenario.Start), new ListLogger<MonitorLoop>());
         while (!source.IsExhausted)
         {
             loop.TickAsync(CancellationToken.None).GetAwaiter().GetResult();

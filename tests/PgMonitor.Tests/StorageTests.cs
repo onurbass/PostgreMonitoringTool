@@ -64,6 +64,8 @@ public sealed class StorageTests : IDisposable
         {
         }
         Assert.Equal(4, QueryLong("PRAGMA user_version"));
+        // The outbox table of the former mail feature stays, so old files keep their schema.
+        Assert.Equal(1, QueryLong("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'outbox'"));
         using var c = new SqliteConnection($"Data Source={DbPath};Pooling=False");
         c.Open();
         using var cmd = c.CreateCommand();
@@ -89,8 +91,6 @@ public sealed class StorageTests : IDisposable
         using (var store = new SqliteMonitorStore(DbPath))
         {
             Assert.Equal(7, Assert.Single(store.ListIncidents()).Id);
-            Assert.True(store.EnqueueMail(new OutboxMail("k1", 7, "Closed", T0, "s", [1, 2, 3])));
-            Assert.Equal(new OutboxCounts(1, 0, 0), store.MailCounts());
             Assert.Empty(store.ListLongTransactions());
         }
         Assert.Equal(4, QueryLong("PRAGMA user_version"));

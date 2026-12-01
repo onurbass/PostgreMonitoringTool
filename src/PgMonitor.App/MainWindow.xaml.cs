@@ -50,10 +50,6 @@ public partial class MainWindow : Window
     private void SavePgPassword_Click(object sender, RoutedEventArgs e) { _vm.SavePostgresPassword(PgPassword.Password, persist: true); PgPassword.Clear(); }
     private void SessionPgPassword_Click(object sender, RoutedEventArgs e) { _vm.SavePostgresPassword(PgPassword.Password, persist: false); PgPassword.Clear(); }
     private void DeletePgPassword_Click(object sender, RoutedEventArgs e) => _vm.DeletePostgresPassword();
-    private void SaveSmtpPassword_Click(object sender, RoutedEventArgs e) { _vm.SaveSmtpPassword(SmtpPassword.Password, persist: true); SmtpPassword.Clear(); }
-    private void SessionSmtpPassword_Click(object sender, RoutedEventArgs e) { _vm.SaveSmtpPassword(SmtpPassword.Password, persist: false); SmtpPassword.Clear(); }
-    private void DeleteSmtpPassword_Click(object sender, RoutedEventArgs e) => _vm.DeleteSmtpPassword();
-    private async void TestMail_Click(object sender, RoutedEventArgs e) => await _vm.SendTestMailAsync().ConfigureAwait(true);
 
     private async void TestConnection_Click(object sender, RoutedEventArgs e)
     {
@@ -66,7 +62,7 @@ public partial class MainWindow : Window
     public void SaveTabSnapshots(string folder)
     {
         Directory.CreateDirectory(folder);
-        string[] names = ["1-pano", "2-olaylar", "3-lock-beklemeleri", "4-uzun-transactionlar", "5-alarm-onizleme", "6-ayarlar"];
+        string[] names = ["1-pano", "2-olaylar", "3-lock-beklemeleri", "4-uzun-transactionlar", "5-ayarlar"];
         for (var i = 0; i < names.Length; i++)
         {
             Tabs.SelectedIndex = i;

@@ -20,11 +20,11 @@ DB ekibi session'ları sonlandırdıktan sonra da kayıtlı kanıtı inceleyebil
 3. [Kurulum](#3-kurulum)
 4. [İlk açılış: demo modu](#4-ilk-açılış-demo-modu)
 5. [Canlı izlemeye geçiş](#5-canlı-izlemeye-geçiş)
-6. [E-posta ayarları](#6-e-posta-ayarları)
+6. [Uyarılar](#6-uyarılar)
 7. [Eşikler ve uygulama adları](#7-eşikler-ve-uygulama-adları)
 8. [Pano ekranını okumak](#8-pano-ekranını-okumak)
 9. [Bir olayı sonradan incelemek](#9-bir-olayı-sonradan-incelemek)
-10. [E-postayı okumak](#10-e-postayı-okumak)
+10. [Bir olayı ekiple paylaşmak](#10-bir-olayı-ekiple-paylaşmak)
 11. [Laptop'ta çalıştırmak](#11-laptopta-çalıştırmak)
 12. [Veriler nerede, ne kadar yer kaplar](#12-veriler-nerede-ne-kadar-yer-kaplar)
 13. [Sorun giderme](#13-sorun-giderme)
@@ -75,44 +75,101 @@ Bir olayın seviyesi yalnızca yükselir, olay sürerken düşmez.
 **Asla yapmaz:**
 
 - Session sonlandırmaz, sorgu iptal etmez, ayar değiştirmez, istatistik sıfırlamaz.
-- Şifreleri dosyaya, loga, veritabanına ya da maile yazmaz. Şifreler yalnızca **Windows Credential Manager**'da
-  durur. İstersen hiç kaydetmeden sadece o oturum için de kullanabilirsin.
-- PostgreSQL ve senin SMTP sunucun dışında hiçbir yere bağlanmaz. Telemetri, bulut ya da otomatik güncelleme yoktur.
+- Şifreleri dosyaya, loga ya da veritabanına yazmaz. Şifreler yalnızca **Windows Credential Manager**'da durur.
+  İstersen hiç kaydetmeden sadece o oturum için de kullanabilirsin.
+- PostgreSQL sunucusu dışında hiçbir yere bağlanmaz. Mail göndermez; telemetri, bulut ya da otomatik güncelleme yoktur.
 
-**Bilmen gereken:** Olay kayıtları ve mailler SQL metni içerir; Mendix sorgularında parametre değerleri genelde `$1`
-gibi görünür. Kayıt dosyası yalnızca senin Windows kullanıcının klasöründedir. Mailde SQL istemiyorsan
-[6. bölümdeki](#6-e-posta-ayarları) "Mailde SQL" değerini `0` yap.
+**Bilmen gereken:** Olay kayıtları SQL metni içerir; Mendix sorgularında parametre değerleri genelde `$1` gibi görünür.
+Kayıt dosyası yalnızca senin Windows kullanıcının klasöründedir. Dışa aktardığın raporlar da SQL metni içerir.
 
 ---
 
 ## 3. Kurulum
 
-### A. Kaynak koddan çalıştırma (.NET 10 SDK kuruluysa)
+### A. Şirket laptop'u için önerilen yol: hazır paket
 
+Şirket bilgisayarında `dotnet run` ile kaynak koddan **çalıştırma**. Nedenleri bölüm 3a'da.
+
+Paketi .NET 10 SDK kurulu **kendi bilgisayarında** hazırla:
+
+```powershell
+dotnet publish src/PgMonitor.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o publish
 ```
-git clone https://github.com/onurbass/PostgreMonitoringTool.git
-cd PostgreMonitoringTool
+
+`publish` klasöründe 7 dosya oluşur: `PgMonitor.exe` (~165 MB, .NET çalışma ortamı içinde gelir) ve yanında WPF ile
+SQLite'ın 6 yerel DLL'i. Hedef bilgisayarda .NET kurulu olması gerekmez. Uygulama çalışırken TEMP klasörüne dosya çıkarmaz.
+
+Dosyaların SHA-256 özetlerini al. Bunlar beyaz liste başvurusu ve taşıma sonrası kontrol için gerekir:
+
+```powershell
+Get-FileHash publish\* -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS.txt
+```
+
+Şirket laptop'unda klasörü BT'nin göstereceği yere koy (tercihen `C:\Program Files\PgMonitor`, bkz. bölüm 3a) ve
+`PgMonitor.exe`'yi çalıştır. Yönetici yetkisi gerekmez. Taşıdıktan sonra aynı `Get-FileHash` komutunu şirket
+bilgisayarında da çalıştır; özetler `SHA256SUMS.txt` ile aynı olmalı.
+
+### B. Geliştirme için kaynak koddan çalıştırma (sadece kendi bilgisayarında)
+
+```powershell
 dotnet run --project src/PgMonitor.App
 ```
 
-### B. Kurulumsuz paket hazırlama (şirket laptop'u için önerilen)
+Bu yol Debug derlemesi üretir, NuGet'ten paket indirir ve her değişiklikte farklı bir exe oluşturur. Şirket bilgisayarı
+için uygun değildir.
 
-.NET kurulu olan bir bilgisayarda bir kez şunu çalıştır:
+### 3a. Şirket bilgisayarı ve beyaz liste (whitelist) başvurusu
 
-```
-dotnet publish src/PgMonitor.App -c Release -r win-x64 --self-contained -o publish
-```
+**Neden `dotnet run` uygun değil?**
 
-- Ortaya çıkan `publish` klasörü (yaklaşık 180 MB) kendi başına çalışır. Hedef bilgisayarda .NET kurulu olması gerekmez.
-- Klasörü şirket laptop'una kopyala ve `PgMonitor.exe`'yi çalıştır.
-- Yönetici yetkisi gerekmez.
+- Şirket bilgisayarına .NET SDK (derleyici ve paket yöneticisi) kurmak gerekir. `dotnet.exe`'ye izin vermek, her türlü
+  .NET kodunu derleyip çalıştırmaya izin vermek demektir. Güvenlik ekibi bunu kabul etmemeli.
+- Her `git pull` ve derlemede exe yeniden üretilir, özeti (hash) değişir. Beyaz liste tek bir dosyaya bağlanamaz.
+- Derleme sırasında internetten (nuget.org) paket iner. Bankalarda bu genellikle engellidir ve tedarik zinciri riski taşır.
+- GitHub'da o anda hangi kod varsa o çalışır. Hesabına biri erişirse, bir sonraki derlemede onun kodu şirket
+  bilgisayarında, DB şifrenle birlikte çalışır.
+
+**Önerilen sıra (bankacılık ortamı):**
+
+1. En iyisi: Kaynak kodu şirketin kendi Git sunucusuna (Azure DevOps, GitLab vb.) al. Paketi şirketin derleme hattı
+   üretsin ve şirket sertifikasıyla imzalasın. Beyaz liste imzaya (publisher) göre yapılır; güncellemelerde yeni başvuru
+   gerekmez.
+2. Bu mümkün değilse: A yoluyla tek bir sürüm paketi hazırla ve BT'ye `SHA256SUMS.txt` ile birlikte ver. BT dosyaları
+   `C:\Program Files\PgMonitor` gibi sadece yöneticinin yazabildiği bir yere koysun, beyaz listeyi de özete ya da bu yola
+   göre tanımlasın. Kullanıcının yazabildiği bir klasöre (Masaüstü, İndirilenler, `%LOCALAPPDATA%`) yol kuralı
+   **verilmemeli**, çünkü oradaki exe'yi herkes değiştirebilir.
+3. Her yeni sürüm yeni özet demektir. Sık değiştirme; değişiklikleri toplayıp sürüm çıkar.
+
+**Başvuruda yazılacak bilgiler:**
+
+| Konu | Bilgi |
+|---|---|
+| Uygulama | PgMonitor 1.0.0: PostgreSQL lock ve uzun transaction izleme, olay kaydı ve e-posta uyarısı. Masaüstü (WPF) uygulaması. |
+| Dosyalar | `PgMonitor.exe` ve 6 DLL: `D3DCompiler_47_cor3.dll`, `e_sqlite3.dll`, `PenImc_cor3.dll`, `PresentationNative_cor3.dll`, `vcruntime140_cor3.dll`, `wpfgfx_cor3.dll`. SHA-256 özetleri ekte. İmzasız (kişisel derleme). |
+| Yetki | Yönetici yetkisi gerekmez. Servis kurmaz, kayıt defterine yazmaz, Windows açılışında kendiliğinden başlamaz. |
+| Ağ (giden) | Yalnızca PostgreSQL sunucusu (TCP 5432). Mail göndermez; internet, telemetri ve güncelleme denetimi yoktur. |
+| Ağ (gelen) | Hiçbir port dinlemez. |
+| Veritabanı erişimi | Mevcut, salt okuma yetkili hesap (`pg_read_all_stats` rolü yeterli). Oturum `default_transaction_read_only=on` ve `statement_timeout=3s` ile açılır. Tek bağlantı kullanılır; 10 sn'de bir 2 hafif katalog sorgusu çalışır. Yazma, session sonlandırma veya ayar değiştirme kodu yoktur. |
+| Şifreler | Windows Kimlik Bilgisi Yöneticisi'nde, kullanıcıya özel. Dosyaya veya loga yazılmaz. |
+| Yerel veri | `%LOCALAPPDATA%\PgMonitor`: ayarlar (şifresiz), SQLite kayıtları (SQL metni, kullanıcı adı, istemci IP'si içerir), loglar (SQL içermez). |
+| Kaynak kod | İnceleme için verilebilir (`README.md`, `design/` klasörü). |
+
+**Ek öneriler:**
+
+- **Veri sınıflandırma:** Kayıtlar ve dışa aktarılan dosyalar, çalışan SQL metinlerini içerir. Mendix sorguları genelde
+  parametrelidir (`$1`), ama bazı sorgularda müşteri numarası gibi değerler düz metin olarak görünebilir. Laptop diskinin
+  BitLocker ile şifreli olduğundan emin ol. Raporları sadece şirket içi kanallardan paylaş.
+- **GitHub deposu:** Depo şu anda **herkese açık**. Kodda şirket verisi yok, ama paylaşılan bir cluster'daki olayları ve
+  izleme yöntemini anlatıyor. Bankacılık ortamında açık paylaşım genelde onay ister. Depoyu **Private** yap
+  (GitHub → Settings → General → Danger Zone → Change visibility) ya da şirket Git'ine taşı.
+- **GitHub hesabı:** İki adımlı doğrulamayı aç, çünkü kod şirket bilgisayarına bu hesaptan gidiyor.
 
 ### Şirket ortamında karşılaşılabilecekler
 
 | Durum | Ne yapmalı |
 |---|---|
-| Antivirüs veya uygulama denetimi `PgMonitor.exe`'yi engelliyor | Uygulama imzasız ve kendi derlediğin bir programdır. BT'den izin iste. |
-| VPN dışındayken bağlanamıyor | PostgreSQL ve SMTP sunucusuna ağ erişimi gerekir. |
+| Antivirüs veya uygulama denetimi `PgMonitor.exe`'yi engelliyor | Uygulama imzasız ve kendi derlediğin bir programdır. Bölüm 3a'daki bilgilerle BT'den izin iste. |
+| VPN dışındayken bağlanamıyor | PostgreSQL sunucusuna ağ erişimi gerekir. |
 | Şirket kuralları dışarıdan kod getirmeyi kısıtlıyor | Kopyalamadan önce kurallarını kontrol et. Kodda şirket verisi yoktur. |
 
 ---
@@ -123,11 +180,10 @@ Uygulama ilk açılışta **Demo** modundadır:
 
 - Üstte turuncu **SİMÜLASYON VERİSİ** şeridi görünür.
 - Ekrandaki her şey kurgusaldır (`app_orchid_db` gibi uydurma veritabanları).
-- Hiçbir ağ bağlantısı açılmaz ve gerçek mail gönderilmez.
+- Hiçbir ağ bağlantısı açılmaz.
 
 Demo yaklaşık 10 kat hızlı çalışır, böylece bir dakika içinde bir lock olayı görürsün. Demo saatleri bu yüzden gerçek
-saatin ilerisinde görünür. Demonun ürettiği mailler, sağ üstteki **Mail dosyaları** düğmesiyle açılan klasöre `.eml`
-dosyası olarak yazılır; Outlook ile açabilirsin.
+saatin ilerisinde görünür.
 
 Farklı durumları görmek için **Ayarlar → Senaryo** listesinden senaryo seçebilirsin:
 
@@ -152,7 +208,9 @@ Farklı durumları görmek için **Ayarlar → Senaryo** listesinden senaryo se�
    - **Sunucu**, **Port** (genelde 5432) ve **Kullanıcı** alanlarını doldur.
    - **Veritabanı** olarak bağlanabildiğin herhangi bir veritabanını yaz (örneğin `postgres`). Uygulama buradan
      cluster'daki **tüm** veritabanlarının session'larını görür.
-   - **SSL** için şirketinde ne kullanılıyorsa onu seç. Bilmiyorsan `Prefer` ile başla.
+   - **SSL:** `Require` seç; bağlantı şifrelenir ve SQL metinleri ağda açık gitmez. Sunucu SSL desteklemiyorsa bağlantı
+     kurulamaz; o zaman `Prefer`e dön ve DB ekibine sor. DB ekibi sunucu sertifikasının CA'sını veriyorsa `VerifyFull` en
+     güvenlisidir. `Prefer` sunucunun kimliğini doğrulamaz ve sunucu izin verirse şifresiz bağlanır.
 3. **Şifre:** Kutuya şifreni yaz, sonra iki düğmeden birine bas:
    - **Şifreyi kaydet**: Windows Credential Manager'a kaydeder; uygulamayı her açtığında tekrar sormaz.
    - **Sadece bu oturum**: hiçbir yere kaydetmez; uygulama kapanınca unutulur.
@@ -180,36 +238,19 @@ ekranda açıkça "KISMİ" yazar. Yetki istemek senin kararındır, uygulama hi�
 
 ---
 
-## 6. E-posta ayarları
+## 6. Uyarılar
 
-**Ayarlar → E-posta** bölümü:
+Uygulama **mail göndermez**. Uyarılar yalnızca bu bilgisayarda görünür:
 
-| Alan | Açıklama |
-|---|---|
-| Olaylarda e-posta gönder | Ana açma/kapama |
-| SMTP sunucu / Port | Şirket mail sunucun (örn. port 587) |
-| Güvenlik | `StartTls` (587), `SslOnConnect` (465), `None` (sadece TLS desteklemeyen iç sunucular için) |
-| Kullanıcı (ops.) | SMTP kimlik doğrulama istemiyorsa boş bırak |
-| Şifre | PostgreSQL şifresindeki gibi: **Şifreyi kaydet** veya **Sadece bu oturum** |
-| Gönderen | Örn. `pgmonitor@sirket.com` |
-| Alıcılar | Birden fazla adresi `;` ile ayır |
-| Mailde SQL (karakter) | Her session için mailde gösterilecek SQL uzunluğu. `0` = mailde SQL yok. Varsayılan 500. |
-| Önem arttığında da gönder | Olay büyüyünce ek mail atar (olay başına en fazla 10 dakikada bir) |
+- Olay açılınca sistem tepsisinden (saatin yanı) bir Windows bildirimi çıkar.
+- Pano'nun üstündeki şerit olay sürerken kırmızıdır; önem seviyesini ve başlangıç zamanını gösterir.
 
-Değişikliklerden sonra **Test maili gönder** ile dene, sonra **Kaydet ve uygula**'ya bas.
+Şirketin kendi alarm sistemi için hazırlanan lock alarm sorgusu [ALARM_REQUEST.md](ALARM_REQUEST.md) belgesindedir.
+Mail ve yönetici araması gibi bildirimleri o sistem yapar; bu uygulamanın görevi kanıtı saklamaktır.
 
-Hangi durumda mail gider:
-
-| Durum | Mail |
-|---|---|
-| Olay açıldı | Her zaman |
-| Olay yeniden açıldı (kapandıktan sonraki 10 dk içinde tekrar başladı) | Her zaman |
-| Önem arttı | Ayar açıksa, en fazla 10 dakikada bir |
-| Olay kapandı | Her zaman |
-| Normal gün, tek örneklik sıçrama, bağlantı kopması | Gitmez |
-
-SMTP çalışmıyorsa mailler kaybolmaz: önce bir kuyruğa yazılır ve 1, 2, 4 … 60 dakika arayla 24 saat boyunca tekrar
-denenir. SMTP sorunu izlemeyi hiçbir zaman durdurmaz. Kuyruk durumu Pano'nun altında "Mail:" satırında görünür.
+Eski bir sürümde mail ayarı yaptıysan: ayarlar dosyasındaki eski mail bölümü yok sayılır, başka bir ayarın kaybolmaz.
+Kaydettiğin SMTP şifresi Windows Kimlik Bilgisi Yöneticisi'nde kalmış olabilir; `PgMonitor:smtp:` ile başlayan kaydı
+oradan silebilirsin.
 
 ---
 
@@ -233,7 +274,7 @@ mendix_satis_db=Satış Portalı
 mendix_ik_db=İK Uygulaması
 ```
 
-Ekranlarda ve maillerde `mendix_satis_db (Satış Portalı)` şeklinde görünür.
+Ekranlarda ve raporlarda `mendix_satis_db (Satış Portalı)` şeklinde görünür.
 
 ---
 
@@ -328,7 +369,7 @@ Olaylar sekmesinde:
 Pencerenin altında dışa aktarmanın sonucu ve kaydedilen yol görünür; **Dosyayı göster** dosyanın bulunduğu klasörü açar.
 
 **Veriyi yedekle** (pencerenin sağ üstü): Tüm kayıtların (olaylar, lock beklemeleri, uzun transaction'lar, dakikalık
-özetler, mail kuyruğu) **tek dosyalık** bir kopyasını alır. İzleme çalışırken yapılır, izlemeyi durdurmaz ve mevcut veriyi
+özetler) **tek dosyalık** bir kopyasını alır. İzleme çalışırken yapılır, izlemeyi durdurmaz ve mevcut veriyi
 değiştirmez. Kopya kaydedilmeden önce bütünlük kontrolünden geçer. Yedek `.db` dosyasıdır; geri yüklemek için uygulamadan çıkıp
 dosyayı `%LOCALAPPDATA%\PgMonitor\monitor.db` olarak koyman yeterlidir (önce eski dosyayı başka yere al).
 
@@ -350,7 +391,7 @@ kesme işareti (`'`) konur.
 Bir transaction eşikten (varsayılan **10 dakika**, Ayarlar → Eşikler → "Uzun transaction eşiği") uzun süre açık kalırsa,
 **kimseyi bloklamasa bile** listelenir ve kaydedilir.
 
-- **Olay açmaz, mail atmaz.** Sadece gösterir ve kaydeder. Lock olayları ayrıca, kendi kurallarıyla çalışmaya devam eder.
+- **Olay açmaz.** Sadece gösterir ve kaydeder. Lock olayları ayrıca, kendi kurallarıyla çalışmaya devam eder.
 - **Ne kaydedilir:** Transaction ilk kez eşiği geçtiğinde bir kayıt oluşur: pid, veritabanı, kullanıcı, istemci, durum,
   bekleme türü ve SQL. Durum veya sorgu değişirse kayıt dakikada en fazla bir kez güncellenir. Bittiğinde son görüldüğü
   an ve nasıl bittiği yazılır:
@@ -380,7 +421,7 @@ dahildir. "Panoda bir sorgu göründü, birkaç saniye sonra kayboldu" dediğin 
 | Bitiş | *bekleme bitti* (lock alındı ya da sorgu bitti), *session kayboldu* (bitti veya sonlandırıldı), *sonu görülmedi* (PgMonitor o sırada kapandı) |
 
 - Bir satıra tıklayınca altta iki kutu açılır: **bekleyen sorgu** ve **kök bloklayıcının son sorgusu**.
-- Olay açmaz, mail atmaz. Prod'a ek sorgu da göndermez; mevcut örneklerden çıkar.
+- Olay açmaz. Prod'a ek sorgu da göndermez; mevcut örneklerden çıkar.
 - **Örnekleme aralığından kısa beklemeler görülmeyebilir.** Varsayılan aralık 10 saniye olduğu için 5–10 saniyelik
   bir bekleme bazen iki örneğin arasına düşer.
 - Örnek başına en fazla 50 bekleyen için "kim blokluyor" sorulur. Daha fazlası varsa en yenilerin "Bloklayan" sütunu
@@ -388,28 +429,22 @@ dahildir. "Panoda bir sorgu göründü, birkaç saniye sonra kayboldu" dediğin 
 
 ---
 
-## 10. E-postayı okumak
+## 10. Bir olayı ekiple paylaşmak
 
-Konu satırı örneği:
+Olaylar sekmesinde olayı seç ve **Rapor (HTML)** düğmesine bas. Rapor tek bir dosyadır; tarayıcıda açılır ve yazdırılabilir.
+İçinde sırayla şunlar vardır:
 
-```
-[PgMonitor] Olay #12 AÇILDI – Yüksek – mendix_satis_db (Satış Portalı) – 8 lock bekleyen
-```
+- Olay zamanı, başlangıç ve bitiş, süre, etkilenen veritabanları.
+- **En kötü an:** olay boyunca en çok session'ın beklediği an; o anki kök bloklayıcılar ve session'lar, SQL'in tamamıyla.
+- Zaman çizelgesi ve örneklerin özeti.
 
-Mailin gövdesinde sırayla:
-
-- Olay zamanı, başlangıç (ve kapanışta bitiş ile süre), etkilenen veritabanları, görünürlük.
-- **ŞU ANKİ DURUM:** kök bloklayıcılar (pid, veritabanı, kullanıcı, IP, durum, transaction yaşı, bekleyen sayısı, SQL)
-  ve en uzun bekleyenler.
-- **EN KÖTÜ AN** (kapanış mailinde): olay boyunca en çok session'ın beklediği an.
-
-Demo modunun mailleri `[SİMÜLASYON]` ile başlar ve gerçekte gönderilmez.
+Rapor SQL metni, kullanıcı adı ve IP içerir. Sadece şirket içi kanallardan paylaş.
 
 ---
 
 ## 11. Laptop'ta çalıştırmak
 
-- **Pencereyi kapatmak** uygulamayı kapatmaz: sistem tepsisine (saatin yanı, kalkan simgesi) iner ve izleme sürer.
+- **Pencereyi kapatmak** uygulamayı kapatmaz: sistem tepsisine (saatin yanı) iner ve izleme sürer.
   Simgeye çift tıklayınca pencere geri gelir. Tamamen kapatmak için simgeye sağ tıklayıp
   **Çıkış (izlemeyi durdur)** seç.
 - Olay açılınca tepsiden bir bildirim çıkar.
@@ -431,10 +466,10 @@ Hepsi `%LOCALAPPDATA%\PgMonitor` klasöründedir. Sağ üstteki **Veri klasörü
 | Dosya/klasör | İçerik |
 |---|---|
 | `settings.json` | Ayarlar (**şifre içermez**) |
-| `monitor.db` (+ `-wal`, `-shm`) | Canlı mod kayıtları: dakikalık özetler, olaylar, örnekler, SQL metinleri, mail kuyruğu |
+| `monitor.db` (+ `-wal`, `-shm`) | Canlı mod kayıtları: dakikalık özetler, olaylar, örnekler, SQL metinleri |
 | `monitor-demo.db` | Demo kayıtları; canlı verilerle hiç karışmaz |
 | `logs\` | Günlük log dosyaları (14 gün; SQL ve şifre yazılmaz) |
-| `mail-drop\` | Demo maillerinin `.eml` kopyaları |
+| `mail-drop\` | Sadece eski sürümlerde vardı (demo maillerinin kopyaları); silebilirsin |
 
 - **Saklama:** Dakikalık özetler 30 gün, kapanmış olaylar 180 gün tutulur. Süresi dolanlar her saat temizlenir. Silinmesini
   istemediğin kayıtlar için önceden **Veriyi yedekle** ya da **Tüm olayları arşivle** (bkz. bölüm 9) kullan.
@@ -461,7 +496,6 @@ Hepsi `%LOCALAPPDATA%\PgMonitor` klasöründedir. Sağ üstteki **Veri klasörü
 | VERİ ALINAMIYOR – `PermissionDenied` | Hesabın bu sorgulara izni yok **ya da** sunucu salt okunur modu onaylamadı. Uygulama tekrar denemez. Bağlantı testi hangisi olduğunu gösterir. |
 | KISMİ GÖRÜNÜRLÜK | Hesapta `pg_read_all_stats` yok. Bkz. [5. bölüm](#5-canlı-izlemeye-geçiş). |
 | Çok fazla olay açılıyor | Lock bekleme eşiğini yükselt (örn. 60 sn). |
-| Mail gitmiyor | Pano altındaki "Mail:" satırında son hatayı gör, **Test maili gönder** ile dene. Şirket SMTP'si kimlik doğrulama veya TLS istiyor olabilir. |
 | "Kayıt hatası" uyarısı | Disk dolu veya dosya kilitli. İzleme sürer ama kanıt yazılamaz. Diski kontrol et. |
 | Uygulama açılmıyor | Zaten tepside çalışıyor olabilir. Logları kontrol et: `%LOCALAPPDATA%\PgMonitor\logs`. |
 
@@ -479,28 +513,11 @@ Loglar yalnızca olay türlerini ve hata tiplerini içerir. SQL, şifre ve sunuc
 | 4 | Sorgu süreleri | Birkaç yüz ms'nin altında |
 | 5 | DB ekibine sor: `pg_stat_activity`'de `PgMonitor (read-only)` görünüyor mu? | Görünür; her zaman tek bağlantı |
 | 6 | Bir gün normal çalıştır | Gereksiz olay yoksa eşikler uygun; varsa eşiği yükselt |
-| 7 | **Test maili gönder** | Alıcılara ulaşır |
-| 8 | VPN'i kısa süre kes, sonra bağla | Pano'da "VERİ ALINAMIYOR", sonra normale döner; sahte "düzeldi" yok |
-| 9 | Gerçek bir lock olayından sonra | DB ekibi temizledikten sonra Olaylar sekmesinde kök bloklayıcı ve SQL görünür |
+| 7 | VPN'i kısa süre kes, sonra bağla | Pano'da "VERİ ALINAMIYOR", sonra normale döner; sahte "düzeldi" yok |
+| 8 | Gerçek bir lock olayından sonra | DB ekibi temizledikten sonra Olaylar sekmesinde kök bloklayıcı ve SQL görünür |
 
 Bir sorun çıkarsa sadece ekrandaki hata türünü ve log satırını paylaş. Sunucu adı, veritabanı adı ve SQL gibi şirket
 bilgilerini paylaşmadan önce kontrol et.
-
----
-
-## 14a. Şirket alarmı önizlemesi
-
-Şirketin SQL alarm sistemi (izleme ekibi) için hazırlanan lock alarm sorgusu [ALARM_REQUEST.md](ALARM_REQUEST.md)
-belgesindedir. Ana penceredeki **Alarm önizleme** sekmesi bu sorgunun kuralını, uygulamanın o an elindeki örneğe uygulayıp
-"alarm çalar mı, hangi veritabanı için" sorusunu gösterir. Alarm tek seviyedir: bekleyen en az 30 sn bekledi, bloklayanın
-transaction'ı en az 120 sn açık.
-
-- Veritabanına **ek sorgu göndermez** ve alarm üretmez; yalnızca mevcut örneği yorumlar.
-- Demo modunda senaryoları (örn. S05) izleyerek alarmın ne zaman çalacağını görebilirsin.
-- Canlı modda, şirket alarmı ile aynı kararı verip vermediğini karşılaştırmak için kullanılabilir.
-- Aynı sekmedeki SQL kutuları, formdaki SQL alanına yapıştırılacak metindir.
-- Bu sekme, SQL'in kendisini doğrulamaz; yalnızca kuralın mantığını gösterir. SQL'in gerçek davranışı için
-  ALARM_REQUEST.md içindeki zararsız lock testi (advisory lock) kullanılır.
 
 ---
 

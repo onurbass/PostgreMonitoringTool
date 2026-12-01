@@ -253,6 +253,27 @@ and add no query or session to the server.
 - Safe validation on a real database: two sessions and `pg_advisory_xact_lock` on an arbitrary number. This touches no table.
   Steps are in docs/ALARM_REQUEST.md.
 
+## D23 - Security review: mail and alarm preview removed, packaging for a bank laptop (2026-12-01)
+**Decision.**
+- **E-mail removed** (product owner). The company's own alarm system (docs/ALARM_REQUEST.md) does notifications; this tool
+  keeps and exports evidence. Gone: the Notifications code, MailKit/MimeKit, the SMTP credential target, the e-mail
+  settings, the Pano mail line and the demo mail folder. Incidents still raise a local tray notification.
+  - Data safety: the SQLite schema stays at v4; the `outbox` table is kept (unused) so existing files open unchanged.
+    An old `settings.json` with an `Email` section still loads (the section is ignored; covered by a test).
+  - Side effect: the only outbound connection is PostgreSQL. SQL text no longer leaves the laptop by mail.
+- **Alarm preview tab removed** (product owner), with `AlarmQuery` and its tests. The alarm SQL stays documented in
+  docs/ALARM_REQUEST.md.
+- **Supply chain:** per-project `packages.lock.json` and NuGet audit (direct and transitive, all severities, as errors).
+- **Packaging:** the company laptop runs a Release, self-contained, single-file publish (exe and six native DLLs, nothing
+  extracted to %TEMP%) from an admin-only folder, allowed by hash or path; not `dotnet run` from a git clone (needs the
+  SDK, downloads packages, changes the exe on every build). Exe file details (product, description, version) are set.
+  docs/USER_GUIDE.md section 3a holds the whitelist request.
+- The tray icon is the generic application icon, not a shield (this is not a security product).
+
+**Review findings kept as recommendations (no code change):** the public GitHub repository should be made private or moved
+to the company's Git; PostgreSQL SSL should be `Require` (or `VerifyFull` with the company CA) instead of the `Prefer`
+default; stored evidence and exports contain SQL text, so disk encryption and internal-only sharing apply.
+
 ## D22 - UI restyle, full SQL, export and backup (2026-11-29)
 **Decision.**
 - **No data is touched.** The database schema stays at v4; the change is UI and export code only. Existing `monitor.db` files

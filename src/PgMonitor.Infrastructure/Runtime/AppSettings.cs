@@ -1,8 +1,6 @@
-using System.Net.Mail;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using PgMonitor.Core.Incidents;
-using PgMonitor.Infrastructure.Notifications;
 using PgMonitor.Infrastructure.Postgres;
 using PgMonitor.Infrastructure.Storage;
 
@@ -24,7 +22,6 @@ public sealed record AppSettings
 {
     public DataMode Mode { get; init; } = DataMode.Demo;
     public PostgresConnectionSettings? Postgres { get; init; }
-    public EmailSettings Email { get; init; } = new();
     public IncidentSettings Incident { get; init; } = new();
     public StorageSettings Storage { get; init; } = new();
 
@@ -69,22 +66,6 @@ public sealed record AppSettings
                 }
             }
         }
-        if (Email.Enabled)
-        {
-            if (string.IsNullOrWhiteSpace(Email.SmtpHost))
-            {
-                errors.Add("SMTP sunucu adı girilmeli.");
-            }
-            if (!IsAddress(Email.From))
-            {
-                errors.Add("Gönderen e-posta adresi geçersiz.");
-            }
-            if (Email.To.Count == 0)
-            {
-                errors.Add("En az bir alıcı girilmeli.");
-            }
-            errors.AddRange(Email.To.Where(a => !IsAddress(a)).Select(a => $"Alıcı adresi geçersiz: {a}"));
-        }
         if (Incident.RecordLockWaitsFrom < TimeSpan.FromSeconds(1))
         {
             errors.Add("Kaydedilecek en kısa lock beklemesi en az 1 saniye olmalı.");
@@ -103,8 +84,6 @@ public sealed record AppSettings
         }
         return errors;
     }
-
-    private static bool IsAddress(string? s) => !string.IsNullOrWhiteSpace(s) && MailAddress.TryCreate(s, out _);
 }
 
 /// <summary>
@@ -154,8 +133,6 @@ public sealed record AppPaths(string Root)
 
     /// <summary>Demo and live data never share a file.</summary>
     public string Database(DataMode mode) => Path.Combine(Root, mode == DataMode.Live ? "monitor.db" : "monitor-demo.db");
-
-    public string MailDrop => Path.Combine(Root, "mail-drop");
 }
 
 public static class SettingsFile

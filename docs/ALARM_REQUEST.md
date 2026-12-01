@@ -140,7 +140,7 @@ süresi).
 
 Bu yüzden iki şey önemli: **art arda kontrol koşulu** (varsa kullanın) ve **servis hesabında yetki**.
 
-Uygulamanın **Alarm önizleme** sekmesi bu kuralı demo ya da canlı örnek üzerinde gösterir; veritabanına ek sorgu göndermez.
+Bu tablo, kuralın uygulamanın demo senaryolarına uygulanmasıyla çıkarılmıştır. (Uygulamadaki "Alarm önizleme" sekmesi 2026-12-01 itibarıyla kaldırıldı.)
 
 ## Doğrulama
 

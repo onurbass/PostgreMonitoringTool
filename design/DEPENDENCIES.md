@@ -23,7 +23,6 @@ choose the `10.0.x` versions of the Microsoft packages.
 |---|---|---|---|
 | Npgsql | 10.0.3 | Infrastructure | PostgreSQL driver (supports PG 13+) |
 | Microsoft.Data.Sqlite | 10.0.15 | Infrastructure | embedded SQLite, native library bundled |
-| MailKit | 5.0.0 | Infrastructure | SMTP with TLS (Microsoft discourages `System.Net.Mail.SmtpClient`) |
 | Microsoft.Extensions.Hosting | 10.0.15 | Infrastructure, App | DI, options, logging, background service |
 | Serilog.Extensions.Hosting | 10.0.0 | App | rolling log file |
 | Serilog.Sinks.File | 7.0.0 | App | size-limited log files |
@@ -35,7 +34,7 @@ FluentAssertions (license change), Shouldly (xUnit asserts are enough), Docker/T
 Windows Credential Manager is called through 3 Win32 functions (`CredWriteW`, `CredReadW`, `CredDeleteW`), so no package
 is needed. The tray icon uses the built-in WinForms `NotifyIcon`.
 
-Licenses: Npgsql (PostgreSQL License), Microsoft.* (MIT), MailKit (MIT), Serilog (Apache-2.0), CommunityToolkit (MIT),
+Licenses: Npgsql (PostgreSQL License), Microsoft.* (MIT), Serilog (Apache-2.0), CommunityToolkit (MIT),
 xUnit (Apache-2.0). Check them against company rules before installing on the managed laptop.
 
 ## 4. Moving to the company laptop
@@ -46,3 +45,12 @@ xUnit (Apache-2.0). Check them against company rules before installing on the ma
 | No SDK there | `dotnet publish -c Release -r win-x64 --self-contained` produces a folder that needs no installed runtime |
 | Antivirus/app control blocks an unsigned exe | ask IT, or run with `dotnet PgMonitor.App.dll` |
 | Network | needs a route to PostgreSQL host:port and the SMTP host (VPN when remote) |
+
+## Supply-chain controls (2026-12-01)
+
+- MailKit/MimeKit were removed together with the e-mail feature (D23).
+- `packages.lock.json` per project (`RestorePackagesWithLockFile`): the exact package graph, including transitive
+  packages and their content hashes, is committed. A changed graph shows up in review.
+- NuGet audit for direct and transitive packages at every severity; with `TreatWarningsAsErrors` a package with a known
+  vulnerability fails the build. `dotnet list package --vulnerable --include-transitive` was clean on 2026-12-01.
+- Only nuget.org is configured (`nuget.config` clears other sources).

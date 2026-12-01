@@ -1,10 +1,18 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>PgMonitor</AssemblyName>
+    <!-- File details shown by Windows and by application-control tools (whitelisting). -->
+    <Product>PgMonitor</Product>
+    <AssemblyTitle>PgMonitor - PostgreSQL lock monitoring (read-only)</AssemblyTitle>
+    <Description>PgMonitor - PostgreSQL lock monitoring (read-only)</Description>
+    <Version>1.0.0</Version>
+    <!-- Lock file covers the runtime used by the company package (dotnet publish -r win-x64). -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <Copyright>See LICENSE</Copyright>
   </PropertyGroup>
   <ItemGroup>
     <!-- WinForms is only used for the tray icon; keep WPF types unambiguous. -->

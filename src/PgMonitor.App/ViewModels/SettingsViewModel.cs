@@ -2,7 +2,6 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Npgsql;
 using PgMonitor.Core.Simulation;
-using PgMonitor.Infrastructure.Notifications;
 using PgMonitor.Infrastructure.Postgres;
 using PgMonitor.Infrastructure.Runtime;
 using PgMonitor.Infrastructure.Security;
@@ -24,17 +23,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _pgUser = "";
     [ObservableProperty] private SslMode _pgSsl = SslMode.Prefer;
     [ObservableProperty] private string _pgPasswordState = "";
-
-    [ObservableProperty] private bool _mailEnabled;
-    [ObservableProperty] private string _smtpHost = "";
-    [ObservableProperty] private string _smtpPort = "587";
-    [ObservableProperty] private SmtpSecurity _smtpSecurity = SmtpSecurity.StartTls;
-    [ObservableProperty] private string _smtpUser = "";
-    [ObservableProperty] private string _mailFrom = "";
-    [ObservableProperty] private string _mailTo = "";
-    [ObservableProperty] private string _sqlMaxChars = "500";
-    [ObservableProperty] private bool _sendOnEscalation = true;
-    [ObservableProperty] private string _smtpPasswordState = "";
 
     [ObservableProperty] private string _normalInterval = "10";
     [ObservableProperty] private string _incidentInterval = "5";
@@ -61,7 +49,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<string> ScenarioIds { get; } = Scenarios.All.Select(s => s.Id).ToList();
     public IReadOnlyList<SslMode> SslModes { get; } = [SslMode.Disable, SslMode.Prefer, SslMode.Require, SslMode.VerifyCA, SslMode.VerifyFull];
-    public IReadOnlyList<SmtpSecurity> SmtpSecurities { get; } = Enum.GetValues<SmtpSecurity>();
 
     public void Load(AppSettings s, ICredentialStore credentials)
     {
@@ -77,16 +64,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             PgUser = pg.Username;
             PgSsl = pg.SslMode;
         }
-        var e = s.Email;
-        MailEnabled = e.Enabled;
-        SmtpHost = e.SmtpHost;
-        SmtpPort = e.SmtpPort.ToString(CultureInfo.InvariantCulture);
-        SmtpSecurity = e.Security;
-        SmtpUser = e.SmtpUser;
-        MailFrom = e.From;
-        MailTo = string.Join("; ", e.To);
-        SqlMaxChars = e.SqlMaxChars.ToString(CultureInfo.InvariantCulture);
-        SendOnEscalation = e.SendOnEscalation;
         NormalInterval = s.Sampling.NormalIntervalSeconds.ToString(CultureInfo.InvariantCulture);
         IncidentInterval = s.Sampling.IncidentIntervalSeconds.ToString(CultureInfo.InvariantCulture);
         LockWaitSeconds = ((int)s.Incident.LockWaitThreshold.TotalSeconds).ToString(CultureInfo.InvariantCulture);
@@ -105,17 +82,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(credentials);
         PgPasswordState = PgTarget() is { } t && credentials.Read(t) is not null ? "Şifre kayıtlı." : "Şifre kayıtlı değil.";
-        SmtpPasswordState = string.IsNullOrWhiteSpace(SmtpUser) ? "Kimlik doğrulama yok."
-            : credentials.Read(CredentialTargets.Smtp(SmtpUser.Trim(), SmtpHost.Trim())) is not null ? "Şifre kayıtlı." : "Şifre kayıtlı değil.";
     }
 
     public string? PgTarget() =>
         string.IsNullOrWhiteSpace(PgHost) || string.IsNullOrWhiteSpace(PgUser) || !int.TryParse(PgPort, out var port)
             ? null
             : CredentialTargets.Postgres(PgUser.Trim(), PgHost.Trim(), port);
-
-    public string? SmtpTarget() =>
-        string.IsNullOrWhiteSpace(SmtpUser) || string.IsNullOrWhiteSpace(SmtpHost) ? null : CredentialTargets.Smtp(SmtpUser.Trim(), SmtpHost.Trim());
 
     public PostgresConnectionSettings? BuildPostgres() =>
         string.IsNullOrWhiteSpace(PgHost) && string.IsNullOrWhiteSpace(PgUser)
@@ -128,19 +100,6 @@ public sealed partial class SettingsViewModel : ObservableObject
                 Username = PgUser.Trim(),
                 SslMode = PgSsl,
             };
-
-    public EmailSettings BuildEmail(EmailSettings current) => current with
-    {
-        Enabled = MailEnabled,
-        SmtpHost = SmtpHost.Trim(),
-        SmtpPort = Int(SmtpPort, 0),
-        Security = SmtpSecurity,
-        SmtpUser = SmtpUser.Trim(),
-        From = MailFrom.Trim(),
-        To = MailTo.Split([';', ',', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
-        SqlMaxChars = Int(SqlMaxChars, 500),
-        SendOnEscalation = SendOnEscalation,
-    };
 
     public AppSettings Build(AppSettings current)
     {
@@ -159,7 +118,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             Mode = IsDemo ? DataMode.Demo : DataMode.Live,
             DemoScenario = DemoScenario,
             Postgres = BuildPostgres(),
-            Email = BuildEmail(current.Email),
             Incident = current.Incident with
             {
                 LockWaitThreshold = TimeSpan.FromSeconds(Int(LockWaitSeconds, 30)),

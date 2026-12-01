@@ -5,7 +5,6 @@ using PgMonitor.Core.Aggregation;
 using PgMonitor.Core.Incidents;
 using PgMonitor.Core.Model;
 using PgMonitor.Core.Simulation;
-using PgMonitor.Infrastructure.Notifications;
 using PgMonitor.Infrastructure.Postgres;
 using PgMonitor.Infrastructure.Runtime;
 using PgMonitor.Infrastructure.Security;
@@ -46,12 +45,6 @@ internal sealed class FlakyStore(IMonitorStore inner) : IMonitorStore
     public IReadOnlyList<StoredEvent> ListRecentEvents(int limit = 50) => inner.ListRecentEvents(limit);
     public void RecordLongTransactions(IReadOnlyList<PgMonitor.Core.Transactions.LongTxEvent> events) { Check(); inner.RecordLongTransactions(events); }
     public IReadOnlyList<StoredLongTransaction> ListLongTransactions(int limit = 500) => inner.ListLongTransactions(limit);
-    public bool EnqueueMail(OutboxMail mail) => inner.EnqueueMail(mail);
-    public IReadOnlyList<OutboxMail> DueMails(DateTimeOffset now, int limit = 10) => inner.DueMails(now, limit);
-    public void MarkMailSent(long id, DateTimeOffset now) => inner.MarkMailSent(id, now);
-    public void MarkMailFailed(long id, DateTimeOffset? nextAttempt, string safeError) => inner.MarkMailFailed(id, nextAttempt, safeError);
-    public DateTimeOffset? LastMailAt(long incidentId, string kind) => inner.LastMailAt(incidentId, kind);
-    public OutboxCounts MailCounts() => inner.MailCounts();
     public long MaxIncidentId() => inner.MaxIncidentId();
     public int MarkOpenIncidentsInterrupted(DateTimeOffset now) => inner.MarkOpenIncidentsInterrupted(now);
     public void WriteAggregate(AggregateRow row) { Check(); inner.WriteAggregate(row); }
@@ -93,31 +86,23 @@ public sealed class RuntimeTests : IDisposable
     }
 
     [Fact]
-    public async Task Demo_pipeline_records_the_incident_and_drops_three_mails()
+    public async Task Demo_pipeline_records_the_incident()
     {
         var paths = new AppPaths(_dir);
         var scenario = Scenarios.S05LockChain;
         var time = new ManualTime(scenario.Start);
         using var store = new SqliteMonitorStore(paths.Database(DataMode.Demo));
         var source = new SimulatedSampleSource(scenario);
-        var email = NotificationTests.Email;
-        var notifier = new MailNotifier(store, email, new MailComposer(email, NotificationTests.Apps), simulated: true);
-        var outbox = new OutboxWorker(store, new FileDropEmailSender(paths.MailDrop), email, time);
-        var loop = new MonitorLoop(source, store, new MonitorOptions(), notifier, outbox, time, new ListLogger<MonitorLoop>());
+        var loop = new MonitorLoop(source, store, new MonitorOptions(), time, new ListLogger<MonitorLoop>());
 
         var snapshots = 0;
         loop.Updated += (_, _) => snapshots++;
         await RunToEnd(loop, source);
-        time.Now = DateTimeOffset.MaxValue.AddDays(-2);
-        await outbox.ProcessAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(300, snapshots);
         var incident = Assert.Single(store.ListIncidents());
         Assert.Equal(IncidentStatus.Closed, incident.Status);
         Assert.True(incident.SampleCount > 200);
-        var files = Directory.GetFiles(paths.MailDrop, "*.eml");
-        Assert.Equal(3, files.Length);
-        Assert.All(files, f => Assert.StartsWith("[SİMÜLASYON] [PgMonitor] Olay #1", MimeKit.MimeMessage.Load(f, TestContext.Current.CancellationToken).Subject, StringComparison.Ordinal));
         Assert.Equal(SourceKind.Simulated, loop.Latest.Source);
         Assert.Equal(IncidentPhase.Healthy, loop.Latest.State.Phase);
     }
@@ -129,7 +114,7 @@ public sealed class RuntimeTests : IDisposable
         var store = new FlakyStore(inner);
         var source = new SimulatedSampleSource(Scenarios.S05LockChain);
         var logger = new ListLogger<MonitorLoop>();
-        var loop = new MonitorLoop(source, store, new MonitorOptions(), null, null, new ManualTime(Scenarios.S05LockChain.Start), logger);
+        var loop = new MonitorLoop(source, store, new MonitorOptions(), new ManualTime(Scenarios.S05LockChain.Start), logger);
 
         for (var i = 0; i < 100; i++)
         {
@@ -153,7 +138,7 @@ public sealed class RuntimeTests : IDisposable
         var options = new MonitorOptions();
         var outage = Scenarios.S07DisconnectAndSleep;
         var source = new SimulatedSampleSource(outage);
-        var loop = new MonitorLoop(source, store, options, null, null, new ManualTime(outage.Start), new ListLogger<MonitorLoop>());
+        var loop = new MonitorLoop(source, store, options, new ManualTime(outage.Start), new ListLogger<MonitorLoop>());
 
         Assert.Equal(options.NormalInterval, loop.NextDelay());
         var delays = new List<TimeSpan>();
@@ -173,8 +158,8 @@ public sealed class RuntimeTests : IDisposable
     {
         using var store = new SqliteMonitorStore(Path.Combine(_dir, "r.db"));
         var source = new SimulatedSampleSource(Scenarios.S01HealthyDay, loop: true);
-        var loop = new MonitorLoop(source, store, new MonitorOptions { NormalInterval = TimeSpan.FromMilliseconds(5), MailCheckEvery = TimeSpan.FromMilliseconds(5) },
-            null, null, TimeProvider.System, new ListLogger<MonitorLoop>());
+        var loop = new MonitorLoop(source, store, new MonitorOptions { NormalInterval = TimeSpan.FromMilliseconds(5) },
+            TimeProvider.System, new ListLogger<MonitorLoop>());
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cts.CancelAfter(TimeSpan.FromMilliseconds(400));
 
@@ -185,20 +170,18 @@ public sealed class RuntimeTests : IDisposable
     }
 
     [Fact]
-    public async Task Canary_password_never_reaches_disk_mail_or_log()
+    public async Task Canary_password_never_reaches_disk_or_log()
     {
-        const string canary = NotificationTests.Canary;
+        const string canary = "CANARY-pw-123";
         var paths = new AppPaths(_dir);
         var scenario = Scenarios.S05LockChain;
         var credentials = new InMemoryCredentialStore();
-        credentials.Write(CredentialTargets.Smtp("svc_mail", "smtp.example.test"), "svc_mail", canary);
         credentials.Write(CredentialTargets.Postgres("svc_monitor", "127.0.0.1", 1), "svc_monitor", canary);
 
         var settings = new AppSettings
         {
             Mode = DataMode.Live,
             Postgres = new PostgresConnectionSettings { Host = "127.0.0.1", Port = 1, Username = "svc_monitor" },
-            Email = NotificationTests.Email,
         };
         SettingsFile.Save(paths.Settings, settings);
 
@@ -206,18 +189,13 @@ public sealed class RuntimeTests : IDisposable
         var time = new ManualTime(scenario.Start);
         using (var store = new SqliteMonitorStore(paths.Database(DataMode.Demo)))
         {
-            var email = NotificationTests.Email;
-            var notifier = new MailNotifier(store, email, new MailComposer(email), simulated: true);
-            var outbox = new OutboxWorker(store, new FailingSender("auth failed for " + canary), email, time);
             var source = new SimulatedSampleSource(scenario);
-            var loop = new MonitorLoop(source, store, new MonitorOptions(), notifier, outbox, time, logger);
+            var loop = new MonitorLoop(source, store, new MonitorOptions(), time, logger);
             await RunToEnd(loop, source);
-            await outbox.ProcessAsync(TestContext.Current.CancellationToken);
-            Assert.DoesNotContain(canary, outbox.LastError ?? "", StringComparison.Ordinal);
 
             // A real (failing) live connection with the canary as password.
             await using var live = new PostgresSampleSource(settings.Postgres!, _ => ValueTask.FromResult(credentials.Read(CredentialTargets.Postgres("svc_monitor", "127.0.0.1", 1))));
-            var liveLoop = new MonitorLoop(live, store, new MonitorOptions(), null, null, time, logger);
+            var liveLoop = new MonitorLoop(live, store, new MonitorOptions(), time, logger);
             await liveLoop.TickAsync(TestContext.Current.CancellationToken);
             Assert.True(liveLoop.Latest.ConsecutiveFailures > 0);
             Assert.DoesNotContain(canary, liveLoop.Latest.CollectError ?? "", StringComparison.Ordinal);
@@ -259,16 +237,26 @@ public sealed class RuntimeTests : IDisposable
         Assert.Contains("\"Live\"", File.ReadAllText(path), StringComparison.Ordinal);
         Assert.Empty(loaded.Validate());
 
-        var bad = s with
-        {
-            Postgres = s.Postgres with { Port = 0 },
-            Email = new EmailSettings { Enabled = true, From = "not-an-address", To = ["ok@example.test", "bad"] },
-        };
-        var errors = bad.Validate();
+        var errors = (s with { Postgres = s.Postgres with { Port = 0 } }).Validate();
         Assert.Contains(errors, e => e.Contains("port", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(errors, e => e.Contains("SMTP", StringComparison.Ordinal));
-        Assert.Contains(errors, e => e.Contains("Gönderen", StringComparison.Ordinal));
-        Assert.Contains(errors, e => e.Contains("bad", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Settings_file_from_a_version_with_mail_still_loads()
+    {
+        // Older versions wrote an "Email" section; it is ignored now and nothing else is lost.
+        var path = Path.Combine(_dir, "old-settings.json");
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(path, """
+            { "Mode": "Live", "Postgres": { "Host": "db.example.test", "Username": "svc_monitor" },
+              "Email": { "Enabled": true, "SmtpHost": "smtp.example.test", "To": [ "dba@example.test" ] },
+              "DatabaseApps": { "app_orchid_db": "Orchid" } }
+            """);
+        var loaded = SettingsFile.Load(path);
+        Assert.Equal(DataMode.Live, loaded.Mode);
+        Assert.Equal("db.example.test", loaded.Postgres!.Host);
+        Assert.Equal("Orchid", loaded.DatabaseApps["app_orchid_db"]);
+        Assert.Empty(loaded.Validate());
     }
 
     [Fact]
@@ -308,7 +296,7 @@ public sealed class RuntimeTests : IDisposable
         var scenario = Scenarios.S05LockChain with { Step = TimeSpan.FromSeconds(10) };
         using var store = new SqliteMonitorStore(Path.Combine(_dir, "ten.db"));
         var source = new SimulatedSampleSource(scenario);
-        var loop = new MonitorLoop(source, store, options, null, null, new ManualTime(scenario.Start), new ListLogger<MonitorLoop>());
+        var loop = new MonitorLoop(source, store, options, new ManualTime(scenario.Start), new ListLogger<MonitorLoop>());
         var events = new List<IncidentEvent>();
         loop.Updated += (_, s) => events.AddRange(s.RecentEvents.Where(e => e.At == s.Sample!.SampledAt));
         await RunToEnd(loop, source);

@@ -19,7 +19,6 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private string _longestWait = "-";
     [ObservableProperty] private string _visibility = "-";
     [ObservableProperty] private string _storage = "-";
-    [ObservableProperty] private string _mail = "-";
     [ObservableProperty] private string _warnings = "";
     [ObservableProperty] private BlockerRow? _selectedBlocker;
     [ObservableProperty] private SessionRowView? _selectedWaiter;
@@ -75,7 +74,6 @@ public sealed partial class DashboardViewModel : ObservableObject
         LastSample = Fmt.Clock(sample.SampledAt);
         Visibility = sample.Succeeded ? Fmt.Visibility(sample.Visibility) : "-";
         Storage = storageLine;
-        Mail = s.Mail is { } m ? $"kuyrukta {m.Pending}, gönderildi {m.Sent}, başarısız {m.Failed}" + (s.MailError is null ? "" : $" • son hata: {s.MailError}") : "kapalı";
 
         var warnings = new List<string>();
         if (s.StorageDegraded)

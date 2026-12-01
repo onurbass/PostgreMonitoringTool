@@ -2,6 +2,9 @@
 
 Status: **v2, slim scope (2026-11-17).** Replaces the first draft. Decisions and sources: [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md).
 
+> **Update 2026-12-01 (D23):** e-mail alerts and the alarm preview tab were removed. The tool only collects, stores, shows
+> and exports evidence; it opens no connection other than PostgreSQL. Parts below that describe mail are history.
+
 ## 1. What the tool is for
 
 Several Mendix applications share one PostgreSQL **15** cluster. Queries get stuck behind row/table locks

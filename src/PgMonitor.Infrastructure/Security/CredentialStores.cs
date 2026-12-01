@@ -21,9 +21,6 @@ public static class CredentialTargets
 {
     public static string Postgres(string user, string host, int port) =>
         string.Create(CultureInfo.InvariantCulture, $"PgMonitor:postgres:{user}@{host}:{port}");
-
-    public static string Smtp(string user, string host) =>
-        string.Create(CultureInfo.InvariantCulture, $"PgMonitor:smtp:{user}@{host}");
 }
 
 /// <summary>Session-only secrets ("do not save" option) and tests. Gone when the app exits.</summary>

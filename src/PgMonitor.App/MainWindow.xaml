@@ -48,9 +48,7 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="Veriyi yedekle" Command="{Binding BackupDataCommand}"
                             ToolTip="Tüm kayıtların (olaylar, lock beklemeleri, uzun transaction'lar, özetler) tek dosyalık bir kopyasını alır. Çalışan izlemeyi durdurmaz, mevcut veriyi değiştirmez."/>
-                    <Button Content="Veri klasörü" Command="{Binding OpenDataFolderCommand}"/>
-                    <Button Content="Mail dosyaları" Command="{Binding OpenMailFolderCommand}" Margin="0"
-                            Visibility="{Binding IsSimulated, Converter={StaticResource BoolToVis}}"/>
+                    <Button Content="Veri klasörü" Command="{Binding OpenDataFolderCommand}" Margin="0"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <Border Background="{StaticResource Accent}" CornerRadius="8" Width="34" Height="34">
@@ -165,7 +163,7 @@
                             <TabItem Header="{Binding LongTxHeader}">
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Top" Foreground="{StaticResource Muted}" Margin="0,0,0,6"
-                                               Text="Eşikten uzun açık transaction'lar (bloklamasa da). Olay açmaz, mail atmaz; geçmişi 'Uzun transaction'lar' sekmesinde."
+                                               Text="Eşikten uzun açık transaction'lar (bloklamasa da). Olay açmaz; geçmişi 'Uzun transaction'lar' sekmesinde."
                                                ToolTip="Durum süresi: session'ın şu anki durumunda (örn. idle in transaction) ne kadar beklediği."/>
                                     <TextBox DockPanel.Dock="Bottom" Height="40" Style="{StaticResource SqlBox}" Text="{Binding SelectedLongTx.FullSql, Mode=OneWay}"/>
                                     <DataGrid ItemsSource="{Binding LongTransactions}" SelectedItem="{Binding SelectedLongTx}">
@@ -210,8 +208,7 @@
                     </Border>
 
                     <StackPanel Grid.Row="6" Orientation="Horizontal">
-                        <TextBlock Foreground="{StaticResource Muted}" Margin="0,0,28,0"><Run Text="Depolama: "/><Run Text="{Binding Storage, Mode=OneWay}"/></TextBlock>
-                        <TextBlock Foreground="{StaticResource Muted}"><Run Text="Mail: "/><Run Text="{Binding Mail, Mode=OneWay}"/></TextBlock>
+                        <TextBlock Foreground="{StaticResource Muted}"><Run Text="Depolama: "/><Run Text="{Binding Storage, Mode=OneWay}"/></TextBlock>
                     </StackPanel>
                 </Grid>
                 </ScrollViewer>
@@ -445,50 +442,6 @@
                 </Border>
             </TabItem>
 
-            <!-- ============================================================ COMPANY ALARM PREVIEW -->
-            <TabItem Header="Alarm önizleme" DataContext="{Binding AlarmPreview}">
-                <TabItem.Resources>
-                    <DataTemplate DataType="{x:Type vm:AlarmTierViewModel}">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" FontSize="13" Text="{Binding Title}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                            <Border DockPanel.Dock="Top" CornerRadius="8" Padding="14,10" Margin="0,0,0,10">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Background" Value="{StaticResource Accent}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding StatusKind}" Value="Ok"><Setter Property="Background" Value="{StaticResource Ok}"/></DataTrigger>
-                                            <DataTrigger Binding="{Binding StatusKind}" Value="Bad"><Setter Property="Background" Value="{StaticResource Bad}"/></DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <TextBlock Text="{Binding Status}" Foreground="White" FontWeight="Bold" FontSize="14" TextWrapping="Wrap"/>
-                            </Border>
-                            <DataGrid DockPanel.Dock="Top" ItemsSource="{Binding Rows}" Height="96">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="database__name" Binding="{Binding Database}" Width="*"/>
-                                    <DataGridTextColumn Header="blocking__sessions" Binding="{Binding Blockers}"/>
-                                    <DataGridTextColumn Header="waiting__sessions" Binding="{Binding Waiters}"/>
-                                    <DataGridTextColumn Header="max__blocker__tx__seconds" Binding="{Binding MaxTransaction}"/>
-                                    <DataGridTextColumn Header="max__blocker__state__seconds" Binding="{Binding MaxState}"/>
-                                    <DataGridTextColumn Header="max__wait__seconds" Binding="{Binding MaxWait}"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" Margin="0,12,0,0" Text="FORMDAKİ SQL ALANINA YAPIŞTIRILACAK METİN"/>
-                            <TextBox Style="{StaticResource SqlBox}" Text="{Binding Sql, Mode=OneWay}"/>
-                        </DockPanel>
-                    </DataTemplate>
-                </TabItem.Resources>
-                <Border Style="{StaticResource CardPanel}" Margin="0">
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Top">
-                            <TextBlock Style="{StaticResource CardTitle}" Margin="0,0,0,2" Text="Şirket alarm sorgusu: bu veriyle ne döndürürdü?"/>
-                            <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Text="{Binding Note}" Margin="0,0,0,10"/>
-                        </StackPanel>
-                        <ContentControl Content="{Binding Alarm}"/>
-                    </DockPanel>
-                </Border>
-            </TabItem>
-
             <!-- ============================================================ SETTINGS -->
             <TabItem Header="Ayarlar" DataContext="{Binding Settings}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -537,32 +490,6 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Style="{StaticResource CardPanel}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource CardTitle}" Text="E-posta"/>
-                                    <CheckBox Content="Olaylarda e-posta gönder" IsChecked="{Binding MailEnabled}" Margin="0,0,0,8"/>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                                        <TextBlock Text="SMTP sunucu" VerticalAlignment="Center"/><TextBox Grid.Column="1" Text="{Binding SmtpHost, UpdateSourceTrigger=PropertyChanged}"/>
-                                        <TextBlock Grid.Row="1" Text="Port" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding SmtpPort}"/>
-                                        <TextBlock Grid.Row="2" Text="Güvenlik" VerticalAlignment="Center"/><ComboBox Grid.Row="2" Grid.Column="1" Width="140" HorizontalAlignment="Left" Margin="0,0,0,6" ItemsSource="{Binding SmtpSecurities}" SelectedItem="{Binding SmtpSecurity}"/>
-                                        <TextBlock Grid.Row="3" Text="Kullanıcı (ops.)" VerticalAlignment="Center"/><TextBox Grid.Row="3" Grid.Column="1" Text="{Binding SmtpUser, UpdateSourceTrigger=PropertyChanged}"/>
-                                        <TextBlock Grid.Row="4" Text="Şifre" VerticalAlignment="Center"/><PasswordBox x:Name="SmtpPassword" Grid.Row="4" Grid.Column="1"/>
-                                        <TextBlock Grid.Row="5" Text="Gönderen" VerticalAlignment="Center"/><TextBox Grid.Row="5" Grid.Column="1" Text="{Binding MailFrom}"/>
-                                        <TextBlock Grid.Row="6" Text="Alıcılar" VerticalAlignment="Center"/><TextBox Grid.Row="6" Grid.Column="1" Text="{Binding MailTo}" ToolTip="Birden fazla adresi ; ile ayırın"/>
-                                        <TextBlock Grid.Row="7" Text="Mailde SQL (karakter)" VerticalAlignment="Center"/><TextBox Grid.Row="7" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding SqlMaxChars}" ToolTip="0 = mailde SQL yok"/>
-                                    </Grid>
-                                    <TextBlock Text="{Binding SmtpPasswordState}" Foreground="{StaticResource Muted}" Margin="130,0,0,6"/>
-                                    <CheckBox Content="Önem arttığında da gönder (en fazla 10 dk'da bir)" IsChecked="{Binding SendOnEscalation}" Margin="130,0,0,8"/>
-                                    <WrapPanel Margin="130,0,0,0">
-                                        <Button Content="Şifreyi kaydet" Click="SaveSmtpPassword_Click"/>
-                                        <Button Content="Sadece bu oturum" Click="SessionSmtpPassword_Click"/>
-                                        <Button Content="Şifreyi sil" Click="DeleteSmtpPassword_Click"/>
-                                        <Button Content="Test maili gönder" Click="TestMail_Click"/>
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2">
@@ -586,8 +513,8 @@
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition/></Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                                        <TextBlock Grid.Row="4" Text="Kaydedilecek en kısa lock beklemesi (sn)" VerticalAlignment="Center"/><TextBox Grid.Row="4" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding RecordLockWaitSeconds}" ToolTip="Bu süreden uzun her lock beklemesi 'Lock beklemeleri' sekmesine kaydedilir (olay açmaz, mail atmaz)"/>
-                                        <TextBlock Grid.Row="3" Text="Uzun transaction eşiği (dk)" VerticalAlignment="Center"/><TextBox Grid.Row="3" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding LongTxMinutes}" ToolTip="Bu süreden uzun açık transaction'lar listelenir ve kaydedilir (olay açmaz, mail atmaz)"/>
+                                        <TextBlock Grid.Row="4" Text="Kaydedilecek en kısa lock beklemesi (sn)" VerticalAlignment="Center"/><TextBox Grid.Row="4" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding RecordLockWaitSeconds}" ToolTip="Bu süreden uzun her lock beklemesi 'Lock beklemeleri' sekmesine kaydedilir (olay açmaz)"/>
+                                        <TextBlock Grid.Row="3" Text="Uzun transaction eşiği (dk)" VerticalAlignment="Center"/><TextBox Grid.Row="3" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding LongTxMinutes}" ToolTip="Bu süreden uzun açık transaction'lar listelenir ve kaydedilir (olay açmaz)"/>
                                         <TextBlock Text="Lock bekleme eşiği (sn)" VerticalAlignment="Center"/><TextBox Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding LockWaitSeconds}"/>
                                         <TextBlock Grid.Row="1" Text="Yüksek: bekleyen sayısı ≥" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding HighWaiters}"/>
                                         <TextBlock Grid.Row="2" Text="Kritik: bekleyen sayısı ≥" VerticalAlignment="Center"/><TextBox Grid.Row="2" Grid.Column="1" Width="80" HorizontalAlignment="Left" Text="{Binding CriticalWaiters}"/>

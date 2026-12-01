@@ -1,13 +1,14 @@
 # PostgreSQL Lock & Subtrans Monitor
 
 A small local Windows tool that watches a shared PostgreSQL cluster. It detects **sessions blocked on locks**: who is
-waiting, who blocks them and the root blocker. It keeps the evidence in a local SQLite file and e-mails an alert, so the
+waiting, who blocks them and the root blocker. It keeps the evidence in a local SQLite file (with a tray notification and HTML/CSV export), so the
 data survives after the DB team terminates sessions. Subtransaction (`SubtransSLRU` / `SubtransBuffer`) monitoring is the
 second phase.
 
 - **Read-only:** fixed `SELECT`/`SHOW` statements on a `default_transaction_read_only=on` connection.
 - **No database actions:** it never terminates sessions, cancels queries or changes settings.
 - **Credentials:** passwords live only in Windows Credential Manager.
+- **No other network traffic:** it connects only to PostgreSQL. No e-mail, telemetry or update check.
 
 > **User guide (Turkish): [docs/USER_GUIDE.md](docs/USER_GUIDE.md)**
 >
@@ -23,6 +24,9 @@ dotnet build PgMonitor.slnx
 dotnet test --solution PgMonitor.slnx
 dotnet run --project src/PgMonitor.App
 ```
+
+For the company laptop, do not use `dotnet run`: build the self-contained package described in
+[USER_GUIDE section 3](docs/USER_GUIDE.md#3-kurulum) and run `PgMonitor.exe`.
 
 The app starts in **demo mode**, using fictional data with no network connection. Switch to live monitoring in
 *Ayarlar*.

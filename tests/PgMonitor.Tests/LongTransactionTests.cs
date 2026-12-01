@@ -185,7 +185,7 @@ public sealed class LongTransactionTests : IDisposable
         var s = Scenarios.S05LockChain;
         using var store = new SqliteMonitorStore(Path.Combine(_dir, "s05.db"));
         var source = new SimulatedSampleSource(s);
-        var loop = new MonitorLoop(source, store, new MonitorOptions(), null, null, new ManualTime(s.Start), new ListLogger<MonitorLoop>());
+        var loop = new MonitorLoop(source, store, new MonitorOptions(), new ManualTime(s.Start), new ListLogger<MonitorLoop>());
         var maxListed = 0;
         loop.Updated += (_, snap) => maxListed = Math.Max(maxListed, snap.LongTransactions.Count);
         while (!source.IsExhausted)
